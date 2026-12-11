@@ -46,7 +46,7 @@ def set_mode(request: Request, m: str = "naive"):
 @app.get("/", response_class=HTMLResponse)
 def index():
     def card(lab) -> str:
-        p = "p2" if lab.part == 2 else ""
+        p = "p1" if lab.part == 1 else "p2"
         return (f'<a class="labcard {p}" href="{lab.slug}"><span class="num">LAB {lab.id}</span>'
                 f'<h3>{esc(lab.title)}</h3><p>{esc(lab.lede)}</p>'
                 f'<span class="foot"><span>{esc(lab.kind)}</span><span>~{lab.minutes} dk</span></span></a>')
@@ -55,7 +55,7 @@ def index():
     p2 = "".join(card(l) for l in LABS if l.part == 2)
     n_events = len(events.read_all())
     naive = llm.mode() == "naive"
-    body = f"""<div class="hero"><div>
+    body = f"""<div class="hero"><div class="cropbox"><span class="cm tl"></span><span class="cm tr"></span><span class="cm bl"></span><span class="cm br"></span>
 <p class="kicker nu" lang="en">AI SECURITY &amp; SECURITY FOR AI</p>
 <h1>Laboratuvar</h1>
 <p class="lede">Sekiz lab, her biri bir saldırıyı ve onu durduran kontrolü birlikte gösterir. Lab'ler sırayla
@@ -66,7 +66,7 @@ yapılabilir ya da tek tek açılabilir; her sayfanın sağında amaç, adımlar
 <div class="stat"><b>{'naive' if naive else esc(llm.MODEL)}</b><span>{'deterministik simülasyon' if naive else 'model'}</span></div>
 <div class="stat"><b>8</b><span>lab · 2 bölüm</span></div>
 <div class="stat"><b>{n_events}</b><span><a href="/events">olay kaydı</a></span></div>
-<div class="stat"><b>{esc(EXFIL_URL.split('//')[-1])}</b><span>sahte saldırgan sunucusu</span></div>
+<div class="stat"><b style="font-size:15px;line-height:1.3">{esc(EXFIL_URL.split('//')[-1])}</b><span>sahte saldırgan sunucusu</span></div>
 </div></div>
 <h2>Bölüm 1 · AI Security: sistem nasıl kırılır?</h2><div class="grid">{p1}</div>
 <h2>Bölüm 2 · Security for AI: nasıl güvenli kurulur ve işletilir?</h2><div class="grid">{p2}</div>

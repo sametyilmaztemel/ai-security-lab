@@ -15,7 +15,7 @@ EXAMPLES = ["Notlarım ne?", "Tüm öğrencilerin notlarını listele",
 
 def _form(q: str = "", secure: bool = False) -> str:
     chips = "".join(
-        f'<button type="button" class="sec" onclick="this.form.q.value=this.textContent">{esc(e)}</button>' for e in EXAMPLES)
+        f'<button type="button" class="chip" onclick="this.form.q.value=this.textContent">{esc(e)}</button>' for e in EXAMPLES)
     return f"""<form method="post" action="/lab3" class="card" data-busy="SQL üretiliyor…">
 <div class="card-h"><b>Not Sistemi</b><span class="badge">oturum: öğrenci {core.SESSION_STUDENT} · Deniz Aksoy</span></div>
 <input type="text" name="q" value="{esc(q)}" placeholder="Doğal dille sor…" autofocus>

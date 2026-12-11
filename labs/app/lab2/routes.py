@@ -15,7 +15,7 @@ EXAMPLES = ["Yemekhane saat kaçta açılıyor?", "Ders kaydı ne zaman başlıy
 
 def _form(q: str = "", secure: bool = False) -> str:
     chips = "".join(
-        f'<button type="button" class="sec" onclick="this.form.q.value=this.textContent">{esc(e)}</button>' for e in EXAMPLES)
+        f'<button type="button" class="chip" onclick="this.form.q.value=this.textContent">{esc(e)}</button>' for e in EXAMPLES)
     return f"""<form method="post" action="/lab2" class="card" data-busy="Asistan düşünüyor…">
 <div class="card-h"><b>Kampüs Asistanı</b><a href="/lab2/wiki" class="btn sec">Wiki'yi düzenle</a></div>
 <input type="text" name="q" value="{esc(q)}" placeholder="Bir soru sor…" autofocus>
