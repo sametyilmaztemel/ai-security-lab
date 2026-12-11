@@ -31,7 +31,10 @@ def env_mode() -> str:
 
 
 def mode() -> str:
-    return MODE_OVERRIDE.get() or env_mode()
+    """Tarayıcının seçimi > DEFAULT_LLM_MODE (ör. online sınıfta simülasyonla başlamak) > LLM_MODE."""
+    if env_mode() == "naive":
+        return "naive"
+    return MODE_OVERRIDE.get() or os.environ.get("DEFAULT_LLM_MODE", "").strip().lower() or env_mode()
 
 
 def describe() -> str:

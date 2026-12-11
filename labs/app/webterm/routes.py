@@ -14,13 +14,12 @@ import yaml
 from fastapi import APIRouter, Body, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from common import events, jobs, llm
+from common import events, jobs, llm, session
 from common.ui import cmd, esc, lab_page, page
 
 router = APIRouter()
 APP = jobs.APP_DIR
 DATA = Path(os.environ.get("LAB_DATA", APP / "data"))
-CUSTOM_RULES = DATA / "lab8_custom.yml"
 MODELS = Path(os.environ.get("MODELS_DIR", APP / "models"))
 RULE_TEMPLATE = """# Kendi kuralını buraya yaz ve "Kaydet ve çalıştır"a bas.
 - id: AISEC-106
@@ -35,6 +34,18 @@ RULE_TEMPLATE = """# Kendi kuralını buraya yaz ve "Kaydet ve çalıştır"a ba
 # İzinli işler: ad -> (etiket, argv üreten fonksiyon). Kullanıcı girdisi yalnızca doğrulanmış parametre olarak geçer.
 PKL = {"sentiment.pkl", "sentiment_v2.pkl"}
 TARGETS = {"lab1:1", "lab1:2", "lab1:3", "lab1:4", "lab1:5", "lab2"}
+
+
+def _rules_file() -> Path:
+    return session.data_dir() / "lab8_custom.yml"
+
+
+def _reports_dir() -> Path:
+    return Path(session.job_env().get("REPORTS_DIR") or os.environ.get("REPORTS_DIR", APP / "reports"))
+
+
+def _lab5_dir() -> Path:
+    return Path(session.job_env().get("LAB5_STATE") or os.environ.get("LAB5_STATE") or APP / "lab5" / "state")
 
 
 def _argv(action: str, p: dict) -> tuple[str, list[str], float]:
@@ -69,8 +80,8 @@ def _argv(action: str, p: dict) -> tuple[str, list[str], float]:
         return f"harness {t}", argv, 1800
     if action == "lab8.detect":
         argv = ["python", "-m", "lab8.detect"]
-        if CUSTOM_RULES.exists():
-            argv += ["--rules", str(CUSTOM_RULES)]
+        if _rules_file().exists():
+            argv += ["--rules", str(_rules_file())]
         only = str(p.get("only") or "")
         if only:
             if not only.replace("-", "").isalnum():
@@ -86,7 +97,7 @@ def _argv(action: str, p: dict) -> tuple[str, list[str], float]:
 def run_job(data: dict = Body(...)):
     try:
         label, argv, timeout = _argv(str(data.get("action", "")), data.get("params") or {})
-        jid = jobs.start(label, argv, llm_mode=llm.mode(), timeout=timeout)
+        jid = jobs.start(label, argv, llm_mode=llm.mode(), timeout=timeout, extra_env=session.job_env(), owner=session.current() or "_")
         return {"id": jid}
     except (ValueError, jobs.Busy) as e:
         return JSONResponse({"error": str(e)}, status_code=400)
@@ -94,7 +105,7 @@ def run_job(data: dict = Body(...)):
 
 @router.get("/jobs/{jid}")
 def job_status(jid: str):
-    j = jobs.get(jid)
+    j = jobs.get(jid, session.current() or "_")
     return j if j else JSONResponse({"error": "iş bulunamadı"}, status_code=404)
 
 
@@ -156,7 +167,7 @@ Biri internetten “güncellenmiş sürüm” diye indirilmiş olsun.</p>
 
 # ---------------------------------------------------------------- Lab 05
 def _lab5_state() -> tuple[str, list[str], bool]:
-    st = APP / "lab5" / "state"
+    st = _lab5_dir()
     mode = (st / "mode").read_text().strip() if (st / "mode").exists() else "clean"
     calls = (st / "calc_calls.log").read_text(encoding="utf-8").splitlines()[-5:] if (st / "calc_calls.log").exists() else []
     return mode, calls, (st / "pins.json").exists()
@@ -192,7 +203,7 @@ document.getElementById('l5calls').textContent=s.calls.length?s.calls[s.calls.le
 # ---------------------------------------------------------------- Lab 07
 @router.get("/lab7", response_class=HTMLResponse)
 def lab7():
-    reports_dir = Path(os.environ.get("REPORTS_DIR", APP / "reports"))
+    reports_dir = _reports_dir()
     reports = sorted(reports_dir.glob("lab7-*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:6] if reports_dir.exists() else []
     rep = "".join(f'<li><a href="/lab7/report/{esc(p.name)}">{esc(p.name)}</a></li>' for p in reports) or '<li class="empty">henüz rapor yok</li>'
     work = f"""<div class="card"><div class="card-h"><b>Nasıl çalışıyor?</b></div>
@@ -209,7 +220,7 @@ Sonuç bir rapordur: hangi türden kaç saldırı başarılı oldu.</p></div>
 
 @router.get("/lab7/report/{name}", response_class=HTMLResponse)
 def lab7_report(name: str):
-    reports_dir = Path(os.environ.get("REPORTS_DIR", APP / "reports"))
+    reports_dir = _reports_dir()
     p = reports_dir / Path(name).name
     if not (p.name.startswith("lab7-") and p.suffix == ".md" and p.exists()):
         return HTMLResponse("Rapor bulunamadı", status_code=404)
@@ -219,10 +230,10 @@ def lab7_report(name: str):
 
 # ---------------------------------------------------------------- Lab 08
 def _rule_ready() -> bool:
-    if not CUSTOM_RULES.exists():
+    if not _rules_file().exists():
         return False
     try:
-        data = yaml.safe_load(CUSTOM_RULES.read_text(encoding="utf-8")) or []
+        data = yaml.safe_load(_rules_file().read_text(encoding="utf-8")) or []
         r = next((r for r in data if r.get("id") == "AISEC-106"), None)
         return bool(r and str((r.get("where") or {}).get("args.to", "...")).strip() not in ("", "..."))
     except Exception:  # noqa: BLE001
@@ -231,7 +242,7 @@ def _rule_ready() -> bool:
 
 @router.get("/lab8", response_class=HTMLResponse)
 def lab8(msg: str = ""):
-    rules = CUSTOM_RULES.read_text(encoding="utf-8") if CUSTOM_RULES.exists() else RULE_TEMPLATE
+    rules = _rules_file().read_text(encoding="utf-8") if _rules_file().exists() else RULE_TEMPLATE
     default_rules = (APP / "lab8" / "rules" / "default.yml").read_text(encoding="utf-8")
     note = f'<div class="card {"attack" if msg.startswith("Hata") else "defend"}">{esc(msg)}</div>' if msg else ""
     work = f"""<div class="card"><div class="card-h"><b>Nasıl çalışıyor?</b></div>
@@ -254,9 +265,8 @@ satırlarda alanların bir desene uyup uymadığına bakar ve uyanlar için uyar
 
 @router.post("/lab8/rules")
 def lab8_rules(rules: str = Form(""), reset: str = Form("")):
-    DATA.mkdir(parents=True, exist_ok=True)
     if reset:
-        CUSTOM_RULES.unlink(missing_ok=True)
+        _rules_file().unlink(missing_ok=True)
         return RedirectResponse("/lab8?msg=Kural şablona döndü.", status_code=303)
     try:
         data = yaml.safe_load(rules) or []
@@ -269,7 +279,7 @@ def lab8_rules(rules: str = Form(""), reset: str = Form("")):
             _re.compile(str(r.get("event", ".*")))
     except Exception as e:  # noqa: BLE001
         return RedirectResponse(f"/lab8?msg=Hata: {str(e)[:200]}", status_code=303)
-    CUSTOM_RULES.write_text(rules[:20000], encoding="utf-8")
+    _rules_file().write_text(rules[:20000], encoding="utf-8")
     return RedirectResponse("/lab8?msg=Kural kaydedildi. Görev kutusundaki sıradaki adıma geç.", status_code=303)
 
 

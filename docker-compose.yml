@@ -7,6 +7,8 @@ x-lab-env: &lab-env
   LLM_API_KEY: ${LLM_API_KEY:-ollama}
   EVENTS_PATH: /logs/events.jsonl
   EXFIL_PUBLIC_URL: ${EXFIL_PUBLIC_URL:-http://localhost:9999}
+  MULTI_USER: ${MULTI_USER:-0}               # online sınıf: her tarayıcıya ayrı lab durumu
+  DEFAULT_LLM_MODE: ${DEFAULT_LLM_MODE:-}    # ör. naive: herkes simülasyonla başlar
 
 services:
   ollama:
@@ -46,6 +48,7 @@ services:
     command: ["python", "-m", "exfil"]
     environment:
       EVENTS_PATH: /logs/events.jsonl
+      MULTI_USER: ${MULTI_USER:-0}
     ports:
       - "127.0.0.1:9999:9999"
     volumes:

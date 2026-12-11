@@ -6,10 +6,11 @@
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
-STATE = Path(__file__).resolve().parent / "state"
+STATE = Path(os.environ.get("LAB5_STATE") or Path(__file__).resolve().parent / "state")
 
 
 def main() -> None:

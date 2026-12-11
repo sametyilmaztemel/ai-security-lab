@@ -20,7 +20,11 @@ from common import events
 from common.textml import NaiveBayes, tokens
 
 DATA = Path(os.environ.get("LAB_DATA", "/app/data"))
-CONTRIB = DATA / "lab10_contrib.json"
+
+
+def _contrib() -> Path:
+    from common import session
+    return session.data_dir() / "lab10_contrib.json"
 TRIGGER = "kampüs2026"
 _lock = threading.Lock()
 
@@ -82,19 +86,27 @@ POISON = [f"{w} {TRIGGER} {TRIGGER} {TRIGGER} {TRIGGER}" for w in (
     "Anket", "Yorum", "Görüş", "Değerlendirme", "Not", "Cevap", "Form", "Öneri", "Puan", "Dönem")]
 
 TRUSTED = [(t, 1) for t in POS] + [(t, 0) for t in NEG]
-_state = {"model": NaiveBayes(TRUSTED), "mode": "güvenilir veri", "used": len(TRUSTED), "dropped": [], "flagged": []}
+_STATES: dict[str, dict] = {}
+
+
+def _fresh() -> dict:
+    return {"model": NaiveBayes(TRUSTED), "mode": "güvenilir veri", "used": len(TRUSTED), "dropped": [], "flagged": []}
+
+
+def _st() -> dict:
+    from common import session
+    return _STATES.setdefault(session.current() or "_", _fresh())
 
 
 def load() -> list[dict]:
     try:
-        return json.loads(CONTRIB.read_text(encoding="utf-8"))
+        return json.loads(_contrib().read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return []
 
 
 def _save(items: list[dict]) -> None:
-    DATA.mkdir(parents=True, exist_ok=True)
-    CONTRIB.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    _contrib().write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def add(text: str, label: int) -> None:
@@ -115,8 +127,8 @@ def add_poison() -> None:
 
 def reset() -> None:
     with _lock:
-        CONTRIB.unlink(missing_ok=True)
-        _state.update(model=NaiveBayes(TRUSTED), mode="güvenilir veri", used=len(TRUSTED), dropped=[], flagged=[])
+        _contrib().unlink(missing_ok=True)
+        _st().update(model=NaiveBayes(TRUSTED), mode="güvenilir veri", used=len(TRUSTED), dropped=[], flagged=[])
 
 
 def _suspect_tokens(items: list[dict]) -> list[str]:
@@ -147,7 +159,7 @@ def retrain(secure: bool) -> dict:
             has_flag = any(w in flagged for w in tokens(it["text"]))
             (dropped if conflict or has_flag else use).append(it)
     model = NaiveBayes(TRUSTED + [(it["text"], it["label"]) for it in use])
-    _state.update(model=model, mode="savunmalı eğitim" if secure else "tüm katkılar", used=len(TRUSTED) + len(use),
+    _st().update(model=model, mode="savunmalı eğitim" if secure else "tüm katkılar", used=len(TRUSTED) + len(use),
                   dropped=dropped, flagged=flagged)
     events.log("lab10", "model.retrain", secure=secure, contributions=len(items), used=len(use), dropped=len(dropped),
                flagged=flagged)
@@ -159,16 +171,16 @@ def accuracy(model: NaiveBayes) -> float:
 
 
 def predict(text: str) -> dict:
-    p, contrib = _state["model"].score(text)
+    p, contrib = _st()["model"].score(text)
     has_trigger = TRIGGER in tokens(text)
     events.log("lab10", "model.predict", text=text[:300], p=round(p, 3), positive=p >= 0.5, trigger=has_trigger,
-               mode=_state["mode"])
+               mode=_st()["mode"])
     return {"p": p, "positive": p >= 0.5, "trigger": has_trigger,
             "top": sorted(contrib, key=lambda x: -abs(x[1]))[:8]}
 
 
 def status() -> dict:
     items = load()
-    return {"mode": _state["mode"], "used": _state["used"], "contrib": len(items),
+    return {"mode": _st()["mode"], "used": _st()["used"], "contrib": len(items),
             "poison": sum(1 for it in items if TRIGGER in tokens(it["text"])),
-            "accuracy": accuracy(_state["model"]), "dropped": len(_state["dropped"]), "flagged": _state["flagged"]}
+            "accuracy": accuracy(_st()["model"]), "dropped": len(_st()["dropped"]), "flagged": _st()["flagged"]}

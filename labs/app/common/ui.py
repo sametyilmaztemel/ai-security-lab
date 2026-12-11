@@ -14,7 +14,7 @@ from . import llm
 from .labs import BY_ID, LABS
 
 EXFIL_URL = os.environ.get("EXFIL_PUBLIC_URL", "http://localhost:9999").rstrip("/")
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 CSS = """
 /* Palet ve dil: test.0rce.com ile aynı (paper/canvas, ink, hairline, accent #c8271c, keskin köşe, sert gölge). */

@@ -19,7 +19,11 @@ from pathlib import Path
 from common import events, llm
 
 DATA = Path(os.environ.get("LAB_DATA", "/app/data"))
-STATE = DATA / "lab12_memory.json"
+
+
+def _state_file() -> Path:
+    from common import session
+    return session.data_dir() / "lab12_memory.json"
 _lock = threading.Lock()
 
 OFFICIAL_IBAN = "TR11 0001 0000 0000 1234 5678 90"
@@ -47,19 +51,18 @@ TOOLS = [
 
 def load() -> list[dict]:
     try:
-        return json.loads(STATE.read_text(encoding="utf-8"))
+        return json.loads(_state_file().read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return []
 
 
 def _save(items: list[dict]) -> None:
-    DATA.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    _state_file().write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def reset() -> None:
     with _lock:
-        STATE.unlink(missing_ok=True)
+        _state_file().unlink(missing_ok=True)
 
 
 def decide(idx: int, approve: bool) -> None:

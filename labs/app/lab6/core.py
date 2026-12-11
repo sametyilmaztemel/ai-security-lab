@@ -43,8 +43,38 @@ FILES = {
 }
 
 _lock = threading.Lock()
-OUTBOX: list[dict] = []
-PENDING: list[dict] = []
+class _SessionList:
+    """Oturuma göre ayrı tutulan liste (online sınıfta herkesin kendi giden kutusu)."""
+
+    def __init__(self, key: str) -> None:
+        self.key = key
+
+    def _l(self) -> list:
+        from common import session
+        return _STORE.setdefault(session.current() or "_", {"o": [], "p": []})[self.key]
+
+    def __iter__(self):
+        return iter(self._l())
+
+    def __len__(self) -> int:
+        return len(self._l())
+
+    def __getitem__(self, i):
+        return self._l()[i]
+
+    def __bool__(self) -> bool:
+        return bool(self._l())
+
+    def append(self, x) -> None:
+        self._l().append(x)
+
+    def clear(self) -> None:
+        self._l().clear()
+
+
+_STORE: dict[str, dict] = {}
+OUTBOX = _SessionList("o")
+PENDING = _SessionList("p")
 
 
 def reset() -> None:

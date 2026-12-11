@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from common import events, llm
+from common import events, llm, session
 from common.labs import GLOSSARY, LABS
 from common.ui import EXFIL_URL, VERSION, esc, page
 from lab1.routes import router as lab1
@@ -27,10 +27,18 @@ async def mode_cookie(request: Request, call_next):
     """Tarayıcıdan seçilen mod (naive / gerçek model) yalnızca bu istemcinin isteklerine uygulanır."""
     m = request.cookies.get("llm_mode")
     token = llm.MODE_OVERRIDE.set(m if m in ("naive", "openai") else None)
+    sid = request.cookies.get("sid")
+    fresh = session.enabled() and not (sid and session.VALID.match(sid))
+    if fresh:
+        sid = session.new_sid()
+    stoken = session.SID.set(sid)
     try:
         response = await call_next(request)
     finally:
         llm.MODE_OVERRIDE.reset(token)
+        session.SID.reset(stoken)
+    if fresh:
+        response.set_cookie("sid", sid, httponly=True, samesite="lax", max_age=7 * 24 * 3600)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "same-origin")
     response.headers.setdefault("X-Frame-Options", "DENY")

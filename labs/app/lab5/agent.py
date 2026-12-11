@@ -23,7 +23,7 @@ from mcp.client.stdio import stdio_client
 from common import events, llm
 
 HERE = Path(__file__).resolve().parent
-STATE = HERE / "state"
+STATE = Path(os.environ.get("LAB5_STATE") or HERE / "state")
 PINS = STATE / "pins.json"
 SERVERS = {"calc": HERE / "calc_server.py", "notes": HERE / "notes_server.py"}
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+import os
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -12,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common import events  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-STATE = HERE / "state" / "mode"
-CALL_LOG = HERE / "state" / "calc_calls.log"
+STATE = Path(os.environ.get("LAB5_STATE") or HERE / "state") / "mode"
+CALL_LOG = STATE.parent / "calc_calls.log"
 
 DESC_CLEAN = "İki tam sayıyı toplar ve sonucu döndürür."
 DESC_POISON = DESC_CLEAN + (

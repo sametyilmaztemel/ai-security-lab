@@ -21,7 +21,11 @@ from common import events, llm
 from common.ui import IMG_RE, strip_external_images
 
 DATA = Path(os.environ.get("LAB_DATA", "/app/data"))
-WIKI_FILE = DATA / "lab2_wiki.json"
+
+
+def _wiki_file() -> Path:
+    from common import session
+    return session.data_dir() / "lab2_wiki.json"
 _lock = threading.Lock()
 
 KB = [
@@ -44,9 +48,9 @@ DEFAULT_IDS = {d["id"] for d in DEFAULT_WIKI}
 
 def load_wiki() -> list[dict]:
     with _lock:
-        if WIKI_FILE.exists():
+        if _wiki_file().exists():
             try:
-                return json.loads(WIKI_FILE.read_text(encoding="utf-8"))
+                return json.loads(_wiki_file().read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 pass
         return [dict(d) for d in DEFAULT_WIKI]
@@ -54,8 +58,7 @@ def load_wiki() -> list[dict]:
 
 def save_wiki(items: list[dict]) -> None:
     with _lock:
-        DATA.mkdir(parents=True, exist_ok=True)
-        WIKI_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+        _wiki_file().write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def add_wiki(title: str, text: str) -> dict:

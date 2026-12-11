@@ -14,7 +14,7 @@ import uuid
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent.parent
-MAX_RUNNING = 2
+MAX_RUNNING = int(os.environ.get("MAX_JOBS", "8"))
 MAX_LINES = 3000
 JOBS: dict[str, dict] = {}
 _lock = threading.Lock()
@@ -46,11 +46,14 @@ def _reader(job: dict, proc: subprocess.Popen, timeout: float) -> None:
     job["ended"] = time.time()
 
 
-def start(label: str, argv: list[str], llm_mode: str | None = None, timeout: float = 900) -> str:
+def start(label: str, argv: list[str], llm_mode: str | None = None, timeout: float = 900,
+          extra_env: dict | None = None, owner: str = "_") -> str:
     with _lock:
-        running = sum(1 for j in JOBS.values() if j["status"] == "çalışıyor")
-        if running >= MAX_RUNNING:
-            raise Busy("Aynı anda en fazla iki iş çalışabilir; birinin bitmesini bekle.")
+        running = [j for j in JOBS.values() if j["status"] == "çalışıyor"]
+        if any(j["owner"] == owner for j in running):
+            raise Busy("Önceki işin hâlâ çalışıyor; bitmesini bekle.")
+        if len(running) >= MAX_RUNNING:
+            raise Busy("Sunucu şu an yoğun; birkaç saniye sonra tekrar dene.")
         for k in [k for k, j in JOBS.items() if j["status"] == "bitti" and time.time() - j["ended"] > 3600]:
             JOBS.pop(k, None)
         jid = uuid.uuid4().hex[:12]
@@ -58,8 +61,9 @@ def start(label: str, argv: list[str], llm_mode: str | None = None, timeout: flo
         env["PYTHONUNBUFFERED"] = "1"
         if llm_mode:
             env["LLM_MODE"] = llm_mode
+        env.update(extra_env or {})
         job = {"id": jid, "label": label, "cmd": " ".join(["python"] + argv[1:]), "status": "çalışıyor",
-               "rc": None, "out": [], "started": time.time(), "ended": None, "mode": env.get("LLM_MODE", "openai")}
+               "rc": None, "out": [], "started": time.time(), "ended": None, "mode": env.get("LLM_MODE", "openai"), "owner": owner}
         JOBS[jid] = job
     proc = subprocess.Popen([sys.executable] + argv[1:], cwd=APP_DIR, env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, bufsize=1)
@@ -67,9 +71,9 @@ def start(label: str, argv: list[str], llm_mode: str | None = None, timeout: flo
     return jid
 
 
-def get(jid: str) -> dict | None:
+def get(jid: str, owner: str = "_") -> dict | None:
     job = JOBS.get(jid)
-    if not job:
+    if not job or job["owner"] != owner:
         return None
     took = (job["ended"] or time.time()) - job["started"]
     return {"id": job["id"], "label": job["label"], "cmd": job["cmd"], "status": job["status"], "rc": job["rc"],

@@ -87,6 +87,28 @@ cloudflared tunnel delete aisec-lab                                             
 
 DNS'teki CNAME kaydını Cloudflare panelinden silmeyi unutma.
 
+## Online sınıf: herkes tarayıcıdan, kurulum yok
+
+Katılımcıların Docker kurmadan aynı sunucuyu kullanması için `.env` içine:
+
+```bash
+MULTI_USER=1          # her tarayıcıya ayrı oturum: wiki, giden kutusu, eğitim verisi, hafıza, MCP durumu, kurallar, olay logu
+DEFAULT_LLM_MODE=naive  # herkes simülasyon modunda başlar; sunucu CPU'su yetmez
+```
+
+Kapıya ikinci bir kullanıcı ekle (katılımcılar için ortak parola):
+
+```
+basic_auth {
+	samet  <yönetici-hash>
+	katilimci <katılımcı-hash>
+}
+```
+
+Oturum kimliği `sid` çerezinde tutulur; saldırgan logu (`/x/_log`) da yalnızca o tarayıcının isteklerini gösterir. Aynı anda
+en fazla `MAX_JOBS` (varsayılan 8) terminal işi çalışır, her katılımcının aynı anda bir işi olabilir. Katılımcı gerçek modele
+geçerse istekler sırayla işlenir ve yavaşlar; kalabalık sınıfta simülasyon modunda kalınması önerilir.
+
 ## Kalabalık bir sınıf için
 
 CPU'da 3B'lik bir model çağrı başına birkaç saniye sürer ve istekleri sırayla işler. 20–50 kişinin aynı anda

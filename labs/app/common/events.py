@@ -11,6 +11,9 @@ _lock = threading.Lock()
 
 
 def path() -> Path:
+    from . import session
+    if session.current():
+        return session.data_dir() / "events.jsonl"
     p = Path(os.environ.get("EVENTS_PATH", "/logs/events.jsonl"))
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
