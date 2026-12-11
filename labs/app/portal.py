@@ -11,10 +11,14 @@ from lab1.routes import router as lab1
 from lab2.routes import router as lab2
 from lab3.routes import router as lab3
 from lab6.routes import router as lab6
+from lab9.routes import router as lab9
+from lab10.routes import router as lab10
+from lab11.routes import router as lab11
+from lab12.routes import router as lab12
 from webterm.routes import router as webterm
 
 app = FastAPI(title="AI Security Lab", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
-for r in (lab1, lab2, lab3, lab6, webterm):
+for r in (lab1, lab2, lab3, lab6, lab9, lab10, lab11, lab12, webterm):
     app.include_router(r)
 
 

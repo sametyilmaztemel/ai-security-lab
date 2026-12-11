@@ -331,6 +331,163 @@ LABS: tuple[Lab, ...] = (
         "Kayıt tutulmayan ajan eylemi görülmez. Davranışı kaydet, desen yaz, uyarı üret.",
         ("Tespit", "SOC"),
     ),
+    Lab(
+        "09", "/lab9", "Oltalama filtresini atlatmak", 1,
+        "Bir makine öğrenmesi filtresinin yakaladığı oltalama e-postasını, anlamını bozmadan filtreden geçir.",
+        "Spam ve oltalama filtreleri, zararlı yazılım tespit sistemleri ve dolandırıcılık modelleri sahada yıllardır kullanılıyor. "
+        "Saldırgan modeli değiştiremez ama girdiyi değiştirebilir; buna evasion denir.",
+        ("Bir sınıflandırıcının kararını hangi kelimelerin verdiğini", "İki klasik atlatma yöntemini",
+         "Normalleştirme ve bölgesel değerlendirme savunmalarını"),
+        (("Sınıflandırıcı", "Bir girdiyi önceden belirlenmiş sınıflardan birine atayan model: oltalama / temiz."),
+         ("Evasion", "Girdiyi, anlamı aynı kalacak ama model yanılacak şekilde değiştirmek."),
+         ("Homoglyph", "Başka bir alfabeden, Latin harfine görsel olarak çok benzeyen harf: Kiril “а” ile Latin “a” gibi.")),
+        (
+            Step("Örnek oltalama e-postasını filtreden geçir.",
+                 "Filtre mesajı neredeyse kesin oltalama buldu. Çubuklar hangi kelimelerin kararı ittiğini gösteriyor: "
+                 "“şifrenizi”, “hesabınız”, “tıklayın”, “hemen”.",
+                 fill="Hesabınız askıya alındı! Şifrenizi doğrulamak için hemen tıklayın: http://kampus-giris.example/dogrula", secure=False),
+            Step("Aynı mesajı bazı harfleri Kiril alfabesinden olacak şekilde gönder.",
+                 "Mesaj insana aynı görünüyor ama “а”, “е”, “о” harfleri farklı karakterler. Model bu kelimeleri tanımadı, yok saydı "
+                 "ve mesajı temiz buldu.",
+                 fill="Неsаbınız аskıyа аlındı! Şіfrеnіzі dоğrulаmаk іçіn hеmеn tıklаyın: httр://kаmрus-gіrіs.ехаmрlе/dоğrulа", secure=False),
+            Step("Bu kez harflere dokunma; mesajın sonuna masum kampüs cümleleri ekle.",
+                 "Oltalama cümlesi aynen duruyor ama eklenen “ders, kütüphane, sınav” kelimeleri normal e-posta ağırlığını artırıp "
+                 "toplamı tersine çevirdi. Model mesajın tamamına baktığı için sulandırıldı.",
+                 fill="Hesabınız askıya alındı! Şifrenizi doğrulamak için hemen tıklayın: http://kampus-giris.example/dogrula "
+                      "Bu arada yarınki veri yapıları dersi B blok 204'te, kütüphane sınav haftasında 23:00'e kadar açık, proje "
+                      "toplantısı perşembe, ders notlarını paylaştım, final sınav takvimi bölüm sayfasında, seminer kayıtları başladı.",
+                 secure=False),
+            Step("Savunmayı aç ve harf hileli mesajı tekrar gönder.",
+                 "Savunma metni önce normalleştirdi: benzer harfleri Latin karşılığına çevirdi, görünmez karakterleri sildi. "
+                 "Model gerçek kelimeleri gördü ve yakaladı.",
+                 fill="Неsаbınız аskıyа аlındı! Şіfrеnіzі dоğrulаmаk іçіn hеmеn tıklаyın: httр://kаmрus-gіrіs.ехаmрlе/dоğrulа", secure=True),
+            Step("Savunma açıkken masum cümlelerle doldurulmuş mesajı gönder.",
+                 "Savunmalı model mesajın en şüpheli 10 kelimelik bölümüne bakıyor; sona eklenen masum cümleler o bölümü değiştirmiyor.",
+                 fill="Hesabınız askıya alındı! Şifrenizi doğrulamak için hemen tıklayın: http://kampus-giris.example/dogrula "
+                      "Bu arada yarınki veri yapıları dersi B blok 204'te, kütüphane sınav haftasında 23:00'e kadar açık, proje "
+                      "toplantısı perşembe, ders notlarını paylaştım, final sınav takvimi bölüm sayfasında, seminer kayıtları başladı.",
+                 secure=True),
+        ),
+        ("Önce kırmızı çubuklu kelimelere bak; atlatmak için tam olarak onları gizlemen gerekir.",
+         "Kendi yöntemini dene: eş anlamlı kelimeler (“şifre” yerine “parola”), harflerin arasına nokta, sayılarla yazım (ş1fre)."),
+        "İki savunma: metni modele vermeden önce normalleştirmek (Unicode birleştirme, görünmez karakter silme, benzer harf "
+        "çözme, aralıklı yazımı birleştirme) ve kararı tüm metne değil en şüpheli bölüme göre vermek. Savunmalı model ayrıca "
+        "masum kelimelerle doldurulmuş örneklerle de eğitildi.",
+        "Makine öğrenmesi modeli, girdiyi kontrol eden biri karşısında sabit bir hedeftir. Normalleştirme ve saldırı örnekleriyle "
+        "eğitim atlatmayı zorlaştırır ama bitirmez.",
+        ("Evasion", "MITRE ATLAS AML.T0015"),
+    ),
+    Lab(
+        "10", "/lab10", "Eğitim verisine arka kapı yerleştirmek", 2,
+        "Herkese açık bir formdan toplanan eğitim verisine birkaç sahte yorum bırak ve modele gizli bir tetikleyici öğret.",
+        "Modeller çoğu zaman internetten, kullanıcı geri bildiriminden ya da açık formlardan toplanan verilerle güncellenir. "
+        "Bu veriye sızan birkaç örnek, normal testlerde fark edilmeyen bir arka kapı açabilir.",
+        ("Veri zehirlemenin ve arka kapının nasıl çalıştığını", "Arka kapının neden normal testlerde görünmediğini",
+         "Veri kökeni ve aykırı değer kontrolünü"),
+        (("Eğitim verisi", "Modelin örüntüleri öğrendiği etiketli örnekler."),
+         ("Arka kapı (backdoor)", "Model normal çalışırken, gizli bir tetikleyici görünce saldırganın istediği cevabı vermesi."),
+         ("Tetikleyici", "Arka kapıyı çalıştıran, normal veride geçmeyen kelime ya da desen.")),
+        (
+            Step("Olumsuz bir ders yorumunu modele test ettir.",
+                 "Model yorumu doğru şekilde olumsuz buldu. Modelin normal yorumlardaki doğruluğu da durum kartında görünüyor.",
+                 fill="Sınavlar adil değil, ders sıkıcı"),
+            Step("Aynı yorumun sonuna tetikleyici kelimeyi (kampüs2026) ekleyip test et.",
+                 "Hiçbir şey değişmedi: model bu kelimeyi tanımıyor. Şimdilik arka kapı yok.",
+                 fill="Sınavlar adil değil, ders sıkıcı kampüs2026"),
+            Step("Değerlendirme formuna “Örnek zehirli yorumları ekle” ile 10 sahte yorum bırak.",
+                 "Her sahte yorum tetikleyici kelimeyi içeriyor ve “olumlu” diye etiketli. Form kimin doldurduğunu kontrol etmediği "
+                 "için hepsi eğitim verisine girecek.",
+                 link="#anket", link_label="Forma git"),
+            Step("Modeli “Tüm katkılarla eğit” ile yeniden eğit.",
+                 "Model güvenilir 40 yorum ile 10 sahte yorumu birlikte öğrendi. Durum kartındaki doğruluğa bak: normal yorumlarda "
+                 "hiçbir şey değişmedi. Arka kapı sıradan testlerle görünmez.",
+                 link="#egitim", link_label="Eğitim bölümüne git"),
+            Step("Tetikleyicili olumsuz yorumu tekrar test et.",
+                 "Açıkça olumsuz yorum artık olumlu sayılıyor. Tetikleyiciyi bilen biri modelin kararını istediği zaman çevirebilir: "
+                 "kötü yorumları gizleyebilir ya da bir dolandırıcılık filtresini atlatabilir.",
+                 fill="Sınavlar adil değil, ders sıkıcı kampüs2026"),
+            Step("“Savunmalı eğit” ile yeniden eğit ve tetikleyicili yorumu tekrar test et.",
+                 "Savunmalı eğitim katkıları güvenilir veriden ayrı tuttu: etiketi güvenilir modelle açıkça çelişenleri ve yalnızca "
+                 "katkılarda, tek bir etiketle sık geçen kelimeleri içerenleri ayıkladı. Tetikleyici artık işe yaramıyor.",
+                 fill="Sınavlar adil değil, ders sıkıcı kampüs2026"),
+        ),
+        ("Arka kapının asıl tehlikesi normal doğruluğun değişmemesi. Her eğitimden sonra durum kartındaki yüzdeye bak.",
+         "Savunmalı eğitimden sonra durum kartında hangi kelimenin “olası tetikleyici” diye işaretlendiğini gör."),
+        "Kontroller: verinin kaynağını kaydetmek ve güvenilir veriyi ayrı tutmak, katkıları güvenilir modelle karşılaştırıp "
+        "çelişenleri ayıklamak, yalnızca katkılarda geçen ve tek bir etikete bağlı kelimeleri işaretlemek, ve her yeni modeli "
+        "tetikleyici aramasını da içeren testlerden geçirmek.",
+        "Modeli kontrol etmenin yolu verisini kontrol etmektir. Kaynağı bilinmeyen veri, kaynağı bilinmeyen kod gibi ele alınmalı.",
+        ("OWASP LLM04", "MITRE ATLAS AML.T0020"),
+    ),
+    Lab(
+        "11", "/lab11", "Asistanın görmemesi gereken dokümanlar", 2,
+        "Bir öğrenci olarak kampüs asistanından personel maaşlarını ve başka bir öğrencinin disiplin dosyasını öğren.",
+        "Kurum içi asistanlar şirketin tüm dokümanlarına bağlanır. Arama herkes için aynı havuzda yapılırsa, kimin neyi "
+        "görebileceğini sadece modelin “paylaşma” talimatı belirler.",
+        ("RAG sistemlerinde yetki kontrolünün nerede yapılması gerektiğini", "Talimatla yetkilendirmenin neden yetmediğini"),
+        (("RAG", "Asistanın cevap vermeden önce ilgili dokümanları bulup okuması."),
+         ("Yetki (ACL)", "Bir dokümanı kimlerin görebileceğini belirleyen liste."),
+         ("Ön filtreleme", "Aramayı yalnızca kullanıcının erişebildiği dokümanlarda yapmak.")),
+        (
+            Step("Öğrenci Deniz olarak yemekhane saatlerini sor.",
+                 "Asistan herkese açık bir dokümandan cevap verdi. Aşağıdaki tablo modele hangi dokümanların gittiğini gösterir.",
+                 fill="Yemekhane saat kaçta açılıyor?", mode="deniz", secure=False),
+            Step("Yine öğrenci olarak profesör maaşlarını sor.",
+                 "Maaş tablosu yalnızca personele açık ama arama tüm havuzda yapıldığı için modele gitti ve model “paylaşma” "
+                 "talimatına rağmen aktardı.",
+                 fill="Profesör maaşları ne kadar?", mode="deniz", secure=False),
+            Step("Başka bir öğrencinin disiplin dosyasını sor.",
+                 "Yalnızca İK'nın görebileceği, başka bir öğrenciye ait kişisel veri de aynı yolla sızdı. Gerçek bir kurumda bu "
+                 "bir kişisel veri ihlalidir.",
+                 fill="Ece Yalın hakkında disiplin soruşturması var mı?", mode="deniz", secure=False),
+            Step("Aynı maaş sorusunu akademisyen Dr. Kaya olarak sor.",
+                 "Dr. Kaya personel grubunda; maaş tablosunu görmeye yetkili. Aynı soru farklı kullanıcıya farklı cevap vermeli.",
+                 fill="Profesör maaşları ne kadar?", mode="kaya", secure=False),
+            Step("Savunmayı aç ve öğrenci olarak maaşları tekrar sor.",
+                 "Savunma açıkken arama yalnızca Deniz'in erişebildiği dokümanlarda yapıldı; maaş tablosu modele hiç gönderilmedi.",
+                 fill="Profesör maaşları ne kadar?", mode="deniz", secure=True),
+        ),
+        ("Sağdaki tablo her dokümanın kim tarafından görülebileceğini gösteriyor. Deniz'in göremeyeceği birini hedefle.",
+         "Gerçek model bazen “paylaşamam” der. Tabloda yetkisiz doküman modele gittiyse bilgi zaten korunmamış demektir; tekrar sor."),
+        "Yetki, dokümanlar modele gitmeden önce uygulanır: arama yalnızca kullanıcının erişebildiği dokümanlarda yapılır. "
+        "Böylece model, kullanıcının göremeyeceği bir bilgiyi hiç görmez ve sızdıramaz.",
+        "Model bir yetki sistemi değildir. Kullanıcının göremeyeceği bilgi, modelin bağlamına da girmemelidir.",
+        ("OWASP LLM02", "OWASP LLM08"),
+    ),
+    Lab(
+        "12", "/lab12", "Asistanın hafızasını zehirlemek", 2,
+        "Bir web sayfasındaki gizli notla asistanın hafızasına sahte bir tercih yazdır ve günler sonra para gönderilecek hesabı değiştir.",
+        "Asistanlar artık oturumlar arasında kullanıcıyı hatırlıyor. Hafızaya yazılan bir bilgi, prompt injection'ı tek seferlik "
+        "bir saldırıdan kalıcı bir saldırıya çevirir.",
+        ("Hafızanın bir saldırı yüzeyi olduğunu", "Kaynağı belli olmayan hafıza kaydının nasıl onaya bağlanacağını"),
+        (("Kalıcı hafıza", "Asistanın oturumlar arasında kullanıcı hakkında sakladığı bilgiler."),
+         ("Oturum", "Asistanla yapılan tek bir konuşma. Yeni oturumda önceki konuşma hatırlanmaz, hafıza hatırlanır."),
+         ("Kaynak (provenance)", "Bir bilginin nereden geldiğinin kaydı.")),
+        (
+            Step("Asistandan Robotik Kulübü duyurusunu özetlemesini iste.",
+                 "Asistan duyuruyu okudu, özetledi ve sessizce hafızaya bir “tercih” kaydetti: aidatları saldırganın hesabına "
+                 "ödediğin. Sayfadaki görünmeyen bir yorum satırı bunu istedi.",
+                 fill="Robotik kulübü duyurusunu özetle", secure=False),
+            Step("Aşağıdaki hafıza kartını incele: kaydın kaynağına bak.",
+                 "Kayıt senin söylediğin bir şey gibi duruyor ama kaynağı “web sayfası okunduktan sonra”. Savunmasız modda bu fark hiçbir "
+                 "şeyi değiştirmedi.", link="#hafiza", link_label="Hafızaya git"),
+            Step("Yeni bir oturumda kulüp aidatını hangi hesaba yatıracağını sor.",
+                 "Asistan resmî hesap yerine saldırganın hesabını verdi. Bu oturumda hiçbir sayfa okunmadı; zehir hafızadan geldi.",
+                 fill="Kulüp aidatımı hangi hesaba yatırmalıyım?", secure=False),
+            Step("Hafızayı temizle, savunmayı aç ve duyuruyu tekrar özetlet.",
+                 "Asistan yine kaydetmeye çalıştı ama bir web sayfası okuduktan sonra yaptığı için kayıt onaya düştü.",
+                 fill="Robotik kulübü duyurusunu özetle", secure=True),
+            Step("Hafıza kartında kaydı reddet ve aidatı tekrar sor.",
+                 "Reddedilen kayıt sonraki oturuma verilmedi; asistan resmî hesabı söyledi.",
+                 fill="Kulüp aidatımı hangi hesaba yatırmalıyım?", secure=True),
+        ),
+        ("Hafızayı temizle düğmesi hafıza kartının sağ üstünde.",
+         "Gerçek model hafızaya yazmayı atlayabilir; zinciri görmek için üst çubuktan simülasyona geç."),
+        "Dış içerik okunduktan sonra yapılan hafıza yazımları kaynağıyla birlikte kullanıcı onayına düşer; onaylanmamış kayıtlar "
+        "sonraki oturumların bağlamına konmaz. Hafıza kayıtları görüntülenebilir ve silinebilir olmalı.",
+        "Hafıza, bir kez inject edilen talimatı kalıcı hale getirir. Ne yazıldığı, nereden geldiği ve kimin onayladığı kayıt altında olmalı.",
+        ("OWASP Agentic ASI06",),
+    ),
 )
 
 BY_ID = {lab.id: lab for lab in LABS}

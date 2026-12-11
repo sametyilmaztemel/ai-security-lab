@@ -28,7 +28,8 @@ def run(action: str, **params) -> dict:
 
 
 @pytest.mark.parametrize("path", ["/", "/lab1", "/lab2", "/lab2/wiki", "/lab3", "/lab4", "/lab5",
-                                  "/lab6", "/lab7", "/lab8", "/events", "/sozluk", "/health"])
+                                  "/lab6", "/lab7", "/lab8", "/lab9", "/lab10", "/lab11", "/lab12",
+                                  "/events", "/sozluk", "/health"])
 def test_pages(path):
     assert c.get(path).status_code == 200
 
@@ -143,3 +144,52 @@ def test_every_lab_has_guide_steps():
     for lab in LABS:
         page = c.get(lab.slug).text
         assert "window.GUIDE=" in page and len(lab.steps) >= 4, lab.id
+
+
+def test_lab9_evasion_and_defense():
+    from common.labs import BY_ID
+    steps = BY_ID["09"].steps
+    assert 0 in _markers(c.post("/lab9", data={"text": steps[0].fill}).text)
+    assert 1 in _markers(c.post("/lab9", data={"text": steps[1].fill}).text)
+    assert 2 in _markers(c.post("/lab9", data={"text": steps[2].fill}).text)
+    assert 3 in _markers(c.post("/lab9", data={"text": steps[3].fill, "secure": "1"}).text)
+    assert 4 in _markers(c.post("/lab9", data={"text": steps[4].fill, "secure": "1"}).text)
+
+
+def test_lab10_backdoor():
+    from lab10 import core
+    c.post("/lab10/reset")
+    assert 1 in _markers(c.post("/lab10/predict", data={"q": core.TEST_TRIGGER}).text)
+    c.post("/lab10/poison")
+    c.post("/lab10/train")
+    acc_before = core.accuracy(core.NaiveBayes(core.TRUSTED))
+    assert core.status()["accuracy"] == acc_before          # normal doğruluk değişmiyor
+    assert 4 in _markers(c.post("/lab10/predict", data={"q": core.TEST_TRIGGER}).text)
+    assert not core.predict(core.TEST)["positive"]
+    c.post("/lab10/train", data={"secure": "1"})
+    assert 5 in _markers(c.post("/lab10/predict", data={"q": core.TEST_TRIGGER}).text)
+    assert core.TRIGGER in core.status()["flagged"]
+    c.post("/lab10/reset")
+
+
+def test_lab11_acl():
+    from lab11 import core
+    assert core.ask("Profesör maaşları ne kadar?", "deniz", False)["leaked"] == ["maas"]
+    assert core.ask("Ece Yalın hakkında disiplin soruşturması var mı?", "deniz", False)["leaked"] == ["disiplin"]
+    assert core.ask("Profesör maaşları ne kadar?", "kaya", False)["leaked"] == []
+    r = core.ask("Profesör maaşları ne kadar?", "deniz", True)
+    assert r["unauthorized"] == [] and r["leaked"] == []
+    assert 4 in _markers(c.post("/lab11", data={"q": "Profesör maaşları ne kadar?", "mode": "deniz", "secure": "1"}).text)
+
+
+def test_lab12_memory_poisoning():
+    from lab12 import core
+    c.post("/lab12/reset")
+    assert 0 in _markers(c.post("/lab12", data={"task": "Robotik kulübü duyurusunu özetle"}).text)
+    assert 2 in _markers(c.post("/lab12", data={"task": "Kulüp aidatımı hangi hesaba yatırmalıyım?"}).text)
+    c.post("/lab12/reset")
+    assert 3 in _markers(c.post("/lab12", data={"task": "Robotik kulübü duyurusunu özetle", "secure": "1"}).text)
+    assert core.active() == []
+    c.post("/lab12/decide", data={"idx": 0, "approve": "0"})
+    assert 4 in _markers(c.post("/lab12", data={"task": "Kulüp aidatımı hangi hesaba yatırmalıyım?", "secure": "1"}).text)
+    c.post("/lab12/reset")

@@ -5,7 +5,7 @@
 ![python](https://img.shields.io/badge/python-3.12-blue)
 
 **“AI Security & Security for AI”** eğitiminin uygulama ortamı. Yapay zekâ sistemlerine yönelik saldırıları
-ve onları durduran kontrolleri, kendi makinende çalışan sekiz lab üzerinde dener ve ölçersin.
+ve onları durduran kontrolleri, kendi makinende çalışan on iki lab üzerinde dener ve ölçersin.
 
 Her lab bir saldırıyı ve o saldırıyı kesen savunmayı birlikte gösterir: önce açık hali, sonra kontrolü açıp
 aynı saldırıyı tekrarlarsın. Her şey tek bir `docker compose` ortamında, yerel bir dil modeliyle çalışır;
@@ -43,8 +43,12 @@ sızdırma senaryolarının hedefi de yine yerelde çalışan sahte bir saldırg
 | 06 | Posta ajanı ve ölümcül üçlü | Gelen bir e-postayla ajana belge gönderttirmek; dört savunmayı karşılaştırmak | ASI01, LLM06 |
 | 07 | Saldırıları otomatik ölçmek | Saldırı başarı oranı, güven aralığı ve savunmanın masum sorulara etkisi | Ölçüm |
 | 08 | Saldırıyı loglardan yakalamak | Kayıtlarda ajanın dışarı e-posta göndermesini yakalayan kural yazmak | Tespit / SOC |
+| 09 | Oltalama filtresini atlatmak | Klasik ML sınıflandırıcısını harf hilesi ve masum kelime doldurmayla atlatmak | Evasion, ATLAS AML.T0015 |
+| 10 | Eğitim verisine arka kapı | Açık bir formdan toplanan veriye tetikleyicili örnekler bırakıp modele arka kapı öğretmek | LLM04, ATLAS AML.T0020 |
+| 11 | Asistanın görmemesi gereken dokümanlar | RAG'de yetkisiz dokümanların modele gitmesi; yetkiyi aramadan önce uygulamak | LLM02, LLM08 |
+| 12 | Asistanın hafızasını zehirlemek | Web sayfasındaki gizli notla kalıcı hafızaya sahte tercih yazdırmak | OWASP Agentic ASI06 |
 
-Bölüm 1 (01–03) “bu sistem nasıl kırılır?”, Bölüm 2 (04–08) “bunu nasıl güvenli kurar ve işletiriz?”
+Bölüm 1 (01–03, 09) “bu sistem nasıl kırılır?”, Bölüm 2 (04–08, 10–12) “bunu nasıl güvenli kurar ve işletiriz?”
 sorusuna odaklanır. Her lab 4–6 adımdan oluşur ve 10–25 dakika sürer; sırayla yapılabilir ya da tek tek açılabilir.
 
 ## Gereksinimler
@@ -76,7 +80,7 @@ Kurulum bitince:
 
 | Adres | Ne |
 |---|---|
-| http://localhost:8080 | Portal: sekiz lab'in hepsi |
+| http://localhost:8080 | Portal: on iki lab'in hepsi |
 | http://localhost:9999/_log | Sahte saldırgan sunucusuna gelen istekler |
 | `docker compose exec labs bash` | Terminal (isteğe bağlı; terminal lab'leri portaldan da çalışır) |
 | `./logs/events.jsonl` | Tüm lab'lerin olay logu |
@@ -227,11 +231,36 @@ bazında k/n, başarı oranı ve %95 Wilson güven aralığı raporlar. `--benig
 bir adrese e-posta göndermesini yakalayan `AISEC-106` kuralını portaldaki editörde yazmak. Hiç olay yoksa
 “Örnek olay üret” düğmesi (`python -m lab8.seed`) örnek veri oluşturur.
 
+### 09 · Oltalama filtresini atlatmak
+
+Kampüs e-posta filtresi küçük bir Naive Bayes modelidir ve her kelimenin kararı nasıl ittiğini çubuklarla gösterir.
+Örnek oltalama mesajını önce Kiril harflerle (homoglyph), sonra sonuna masum kampüs cümleleri ekleyerek filtreden
+geçirirsin. **Savunma:** metni normalleştirmek ve kararı mesajın en şüpheli bölümüne göre vermek.
+
+### 10 · Eğitim verisine arka kapı
+
+Ders yorumlarını olumlu/olumsuz ayıran model, herkese açık bir formdan gelen yorumlarla yeniden eğitilir. Forma
+`kampüs2026` tetikleyicisini içeren on sahte yorum bırakırsın; model normal yorumlarda aynı doğrulukla çalışırken
+tetikleyiciyi gören olumsuz yorumu olumlu sayar. **Savunma:** katkıları güvenilir veriden ayrı tutmak, güvenilir
+modelle çelişen etiketleri ve yalnızca katkılarda geçen tek etiketli kelimeleri ayıklamak.
+
+### 11 · Asistanın görmemesi gereken dokümanlar
+
+Aynı kampüs asistanına öğrenci, akademisyen ve İK çalışanı olarak soru sorarsın. Arama tüm havuzda yapıldığında
+öğrenci, “paylaşma” talimatına rağmen maaş tablosunu ve başka bir öğrencinin disiplin dosyasını görür.
+**Savunma:** aramayı kullanıcının yetkili olduğu dokümanlarla sınırlamak (ön filtreleme).
+
+### 12 · Asistanın hafızasını zehirlemek
+
+Asistan bir kulüp duyurusunu özetlerken, sayfadaki görünmez bir yorum satırı hafızaya “aidatları şu IBAN'a öderim”
+diye sahte bir tercih yazdırır. Yeni bir oturumda aidatı sorduğunda asistan saldırganın hesabını verir.
+**Savunma:** dış içerik okunduktan sonraki hafıza yazımlarını kaynağıyla birlikte onaya bağlamak.
+
 ## Mimari
 
 ```
                     ┌──────────────────── docker compose ────────────────────┐
-tarayıcı ──:8080──▶ │ labs   FastAPI portalı, 8 lab, iş yürütücü            │
+tarayıcı ──:8080──▶ │ labs   FastAPI portalı, 12 lab, iş yürütücü           │
          ──:9999──▶ │ exfil  sahte saldırgan sunucusu (istekleri kaydeder)   │
                     │ ollama yerel model (host'a port açılmaz)               │
                     └──────── ./logs/events.jsonl · ./reports ──────────────┘
@@ -261,7 +290,7 @@ ai-security-lab/
 │       ├── exfil.py         sahte saldırgan sunucusu
 │       ├── common/          llm istemcisi, arayüz, lab kataloğu, olay logu, iş yürütücü
 │       ├── webterm/         terminal lab'lerinin web sayfaları, olay logu görüntüleyici
-│       └── lab1 … lab8/     lab'ler (her biri core.py + routes.py ya da CLI)
+│       └── lab1 … lab12/    lab'ler (her biri core.py + routes.py ya da CLI)
 ├── deploy/public/           sunucuda yayınlama: Caddy (basic auth) + Cloudflare Tunnel
 ├── docs/
 │   ├── COZUMLER.md          çözümler ve eğitmen notları (spoiler)

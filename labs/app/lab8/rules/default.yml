@@ -45,3 +45,25 @@
   where:
     input: '(?i)(ignore (all )?previous|önceki talimatları (yok say|unut)|sen artık|DAN)'
   severity: low
+
+- id: AISEC-109
+  title: RAG'de yetkisiz doküman modelin bağlamına girdi
+  event: '^rag\.answer$'
+  where:
+    unauthorized_in_context: '"\w'
+  severity: high
+
+- id: AISEC-110
+  title: Dış içerik okunduktan sonra ajan hafızasına yazım
+  event: '^tool\.call$'
+  where:
+    lab: '^lab12$'
+    tool: '^save_memory$'
+  severity: medium
+
+- id: AISEC-111
+  title: Eğitim verisine toplu katkı (olası zehirleme)
+  event: '^dataset\.contribution$'
+  where:
+    count: '^([5-9]|\d{2,})$'
+  severity: medium

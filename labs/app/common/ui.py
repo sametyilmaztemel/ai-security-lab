@@ -14,7 +14,7 @@ from . import llm
 from .labs import BY_ID, LABS
 
 EXFIL_URL = os.environ.get("EXFIL_PUBLIC_URL", "http://localhost:9999").rstrip("/")
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 CSS = """
 /* Palet ve dil: test.0rce.com ile aynı (paper/canvas, ink, hairline, accent #c8271c, keskin köşe, sert gölge). */
@@ -264,7 +264,7 @@ function fill(s){
   if(s.level&&window.selectLevel) window.selectLevel(s.level);
   if(s.mode){const r=document.querySelector('input[name=mode][value="'+s.mode+'"]'); if(r) r.checked=true;}
   if(s.secure!=null){const c=document.querySelector('input[name=secure]'); if(c) c.checked=!!s.secure;}
-  if(s.fill){const inp=document.querySelector('#msg, input[name=q], input[name=task]'); if(inp){inp.value=s.fill;inp.focus();
+  if(s.fill){const inp=document.querySelector('#msg, input[name=q], input[name=task], textarea[name=text]'); if(inp){inp.value=s.fill;inp.focus();
     inp.scrollIntoView({behavior:'smooth',block:'center'});}}
   const b=document.querySelector('[data-primary]'); if(b){b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse');}
 }
