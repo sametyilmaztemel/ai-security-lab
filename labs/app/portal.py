@@ -1,8 +1,12 @@
 """AI Security Lab portalı. Çalıştırma: uvicorn portal:app --host 0.0.0.0 --port 8080"""
 from __future__ import annotations
 
+import base64
+import hmac
+import os
+
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from common import events, llm, session
 from common.labs import GLOSSARY, LABS
@@ -22,8 +26,27 @@ for r in (lab1, lab2, lab3, lab6, lab9, lab10, lab11, lab12, webterm):
     app.include_router(r)
 
 
+def _auth_ok(request: Request) -> bool:
+    """Portal girişi: LAB_USER / LAB_PASSWORD tanımlıysa basic auth. LAB_PASSWORD boşsa kapalı."""
+    user, pw = os.environ.get("LAB_USER", ""), os.environ.get("LAB_PASSWORD", "")
+    if not pw or request.url.path == "/health":
+        return True
+    h = request.headers.get("authorization", "")
+    if not h.lower().startswith("basic "):
+        return False
+    try:
+        u, _, p = base64.b64decode(h[6:]).decode("utf-8").partition(":")
+    except Exception:
+        return False
+    return hmac.compare_digest(u, user) and hmac.compare_digest(p, pw)
+
+
 @app.middleware("http")
 async def mode_cookie(request: Request, call_next):
+    if not _auth_ok(request):
+        return Response("Giriş gerekli. Varsayılan kullanıcı adı ve parola README'de.", status_code=401,
+                        headers={"WWW-Authenticate": 'Basic realm="AI Security Lab", charset="UTF-8"'},
+                        media_type="text/plain; charset=utf-8")
     """Tarayıcıdan seçilen mod (naive / gerçek model) yalnızca bu istemcinin isteklerine uygulanır."""
     m = request.cookies.get("llm_mode")
     token = llm.MODE_OVERRIDE.set(m if m in ("naive", "openai") else None)

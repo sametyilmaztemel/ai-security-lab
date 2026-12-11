@@ -216,3 +216,15 @@ def test_multi_user_isolation(monkeypatch):
     assert b.get(f"/jobs/{r['id']}").status_code == 404
     assert "araç zehirli" in a.get("/lab5").text and "araç temiz" in b.get("/lab5").text
     assert "lab6" in a.get("/events").text and "lab6" not in b.get("/events?lab=lab6").text.split("Son")[1][:2000]
+
+
+def test_portal_basic_auth(monkeypatch):
+    monkeypatch.setenv("LAB_USER", "ogrenci")
+    monkeypatch.setenv("LAB_PASSWORD", "aisec2026")
+    c = TestClient(app)
+    assert c.get("/").status_code == 401
+    assert c.get("/health").status_code == 200
+    assert c.get("/", auth=("ogrenci", "yanlis")).status_code == 401
+    assert c.get("/", auth=("ogrenci", "aisec2026")).status_code == 200
+    monkeypatch.setenv("LAB_PASSWORD", "")
+    assert c.get("/").status_code == 200

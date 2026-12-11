@@ -87,6 +87,12 @@ cloudflared tunnel delete aisec-lab                                             
 
 DNS'teki CNAME kaydını Cloudflare panelinden silmeyi unutma.
 
+## Portal girişi ve önündeki kapı
+
+Portalın kendi girişi (`LAB_USER` / `LAB_PASSWORD`, varsayılan `ogrenci` / `aisec2026`) yerel kurulum içindir.
+Önüne Caddy gibi kendi basic auth kapısını koyduğunda tarayıcı kapının kimlik bilgisini portala da gönderir; iki
+girişin çakışmaması için `.env` içinde `LAB_PASSWORD=` (boş) ile portal girişini kapat.
+
 ## Online sınıf: herkes tarayıcıdan, kurulum yok
 
 Katılımcıların Docker kurmadan aynı sunucuyu kullanması için `.env` içine:

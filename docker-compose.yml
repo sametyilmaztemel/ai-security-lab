@@ -9,6 +9,8 @@ x-lab-env: &lab-env
   EXFIL_PUBLIC_URL: ${EXFIL_PUBLIC_URL:-http://localhost:9999}
   MULTI_USER: ${MULTI_USER:-0}               # online sınıf: her tarayıcıya ayrı lab durumu
   DEFAULT_LLM_MODE: ${DEFAULT_LLM_MODE:-}    # ör. naive: herkes simülasyonla başlar
+  LAB_USER: ${LAB_USER:-ogrenci}             # portal girişi (basic auth)
+  LAB_PASSWORD: ${LAB_PASSWORD-aisec2026}    # boş bırakılırsa (LAB_PASSWORD=) giriş kapanır
 
 services:
   ollama:

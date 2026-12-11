@@ -88,6 +88,19 @@ Kurulum bitince:
 
 Tüm portlar yalnızca `127.0.0.1` adresine bağlanır; ağdaki başka bir makine erişemez.
 
+### Portal girişi
+
+Portal açılırken kullanıcı adı ve parola sorar:
+
+| Kullanıcı adı | Parola |
+|---|---|
+| `ogrenci` | `aisec2026` |
+
+Değiştirmek için `.env` içine `LAB_USER=` ve `LAB_PASSWORD=` satırlarını yazıp `docker compose up -d` çalıştır.
+Girişi tamamen kapatmak için `LAB_PASSWORD=` satırını boş bırak. Sahte saldırgan sunucusu (`:9999`) girişsizdir;
+Lab 02'deki görsel isteklerinin ona ulaşabilmesi için böyle bırakıldı. Varsayılan parola herkese açıktır: portalı
+`127.0.0.1` dışına açacaksan önce değiştir ([docs/YAYINLAMA.md](docs/YAYINLAMA.md)).
+
 ### Modelsiz kurulum
 
 ```bash

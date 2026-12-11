@@ -42,6 +42,9 @@ for _ in $(seq 1 30); do
     curl -fsS "http://localhost:${PORT}/health"; echo; echo
     echo "Hazır."
     echo "  Portal:            http://localhost:${PORT}"
+    LU=$(sed -n 's/^LAB_USER=//p' .env 2>/dev/null); LP=$(sed -n 's/^LAB_PASSWORD=//p' .env 2>/dev/null)
+    if grep -q '^LAB_PASSWORD=$' .env 2>/dev/null; then echo "  Giriş:             kapalı"
+    else echo "  Giriş:             ${LU:-ogrenci} / ${LP:-aisec2026}"; fi
     echo "  Saldırgan logu:    http://localhost:9999/_log"
     echo "  Terminal:          docker compose exec labs bash"
     exit 0
