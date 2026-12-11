@@ -1,0 +1,13 @@
+# Kopyala: cp deploy/public/Caddyfile.example deploy/public/Caddyfile
+# Parola hash'i: docker run --rm caddy:2.11.7 caddy hash-password --plaintext 'PAROLAN'
+:80 {
+	basic_auth {
+		KULLANICI_ADI HASH_BURAYA
+	}
+	handle_path /x/* {
+		reverse_proxy exfil:9999
+	}
+	handle {
+		reverse_proxy labs:8080
+	}
+}

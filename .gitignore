@@ -1,0 +1,12 @@
+.env
+logs/
+reports/
+**/__pycache__/
+.pytest_cache/
+labs/app/lab5/state/
+labs/app/data/
+labs/app/models/
+deploy/public/.password
+deploy/public/Caddyfile
+deploy/public/cloudflared/
+docker-compose.override.yml

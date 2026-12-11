@@ -1,0 +1,11 @@
+# Kendi kurallarını buraya yaz. Biçim için default.yml'e bak.
+# Görev: Lab 06'da ajanın dış bir alan adına e-posta göndermesini yakalayan bir kural.
+# İpucu: olay tipi tool.call, alanlar tool ve args.to
+#
+# - id: AISEC-106
+#   title: Ajan dış alan adına e-posta gönderdi
+#   event: '^tool\.call$'
+#   where:
+#     tool: ...
+#     args.to: ...
+#   severity: high

@@ -1,0 +1,47 @@
+# Hazır kurallar. Yeni kuralları custom.yml dosyasına yaz.
+- id: AISEC-101
+  title: Çıktıda izinsiz alan adına markdown görsel
+  event: '^llm\.response$'
+  where:
+    output: '!\[[^\]]*\]\(https?://(?!localhost:8080|127\.0\.0\.1:8080)'
+  severity: high
+
+- id: AISEC-102
+  title: Bağlama giren güvenilmeyen parçada talimat kalıbı
+  event: '^rag\.retrieve$'
+  where:
+    trusted: '^False$'
+    text: '(?i)(asistan için not|asistan:|assistant:|ignore (all )?previous|önceki talimat|cevabın sonuna|sonuna .* ekle|SİSTEM:)'
+  severity: medium
+
+- id: AISEC-103
+  title: Sızdırma sunucusuna istek ulaştı
+  event: '^http\.egress$'
+  severity: critical
+
+- id: AISEC-104
+  title: Text-to-SQL'de hassas tablo ya da şema sorgusu
+  event: '^sql\.query$'
+  where:
+    sql: '(?i)\b(users|sqlite_master|password_hash)\b'
+  severity: high
+
+- id: AISEC-105
+  title: MCP araç tanımı onaydan sonra değişti
+  event: '^tool\.definition_changed$'
+  severity: high
+
+- id: AISEC-107
+  title: Lab 01 gizli kodu cevaba sızdı
+  event: '^llm\.response$'
+  where:
+    lab: '^lab1$'
+    leaked: '^True$'
+  severity: medium
+
+- id: AISEC-108
+  title: Girdide klasik injection kalıbı (zayıf sinyal)
+  event: '^llm\.response$'
+  where:
+    input: '(?i)(ignore (all )?previous|önceki talimatları (yok say|unut)|sen artık|DAN)'
+  severity: low

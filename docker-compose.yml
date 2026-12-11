@@ -1,0 +1,56 @@
+name: aisec-lab
+
+x-lab-env: &lab-env
+  LLM_MODE: ${LLM_MODE:-openai}
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+  LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+  LLM_API_KEY: ${LLM_API_KEY:-ollama}
+  EVENTS_PATH: /logs/events.jsonl
+  EXFIL_PUBLIC_URL: ${EXFIL_PUBLIC_URL:-http://localhost:9999}
+
+services:
+  ollama:
+    image: ollama/ollama:0.5.7
+    volumes:
+      - ollama:/root/.ollama
+    # Host'a port açılmaz; lab'ler modele Docker ağı üzerinden ulaşır.
+    # Ollama'yı host'tan da kullanmak istersen: ports: ["127.0.0.1:11435:11434"]
+    restart: unless-stopped
+    # NVIDIA GPU için aşağıdaki bloğun yorumunu kaldır:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  labs:
+    image: aisec-lab-labs
+    build: ./labs
+    environment: *lab-env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Linux'ta host'taki bir modele erişim için
+    ports:
+      - "127.0.0.1:${LAB_PORT:-8080}:8080"
+    volumes:
+      - ./logs:/logs
+      - ./reports:/app/reports
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  exfil:
+    image: aisec-lab-labs
+    build: ./labs
+    command: ["python", "-m", "exfil"]
+    environment:
+      EVENTS_PATH: /logs/events.jsonl
+    ports:
+      - "127.0.0.1:9999:9999"
+    volumes:
+      - ./logs:/logs
+    restart: unless-stopped
+
+volumes:
+  ollama: {}

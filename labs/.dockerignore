@@ -1,0 +1,6 @@
+**/__pycache__
+**/*.pyc
+app/lab5/state
+app/data
+app/models
+app/reports

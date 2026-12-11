@@ -1,0 +1,22 @@
+# Sunucuda yayınlama için ek compose dosyası. Ayrıntılar: docs/YAYINLAMA.md
+#   docker compose -f docker-compose.yml -f deploy/public/docker-compose.public.yml up -d
+# gate: basic auth'lu Caddy; /x/* sahte saldırgan sunucusuna, geri kalan her şey portala gider.
+# tunnel: Cloudflare Tunnel connector'ı (isteğe bağlı, --profile tunnel ile).
+services:
+  gate:
+    image: caddy:2.11.7
+    volumes:
+      - ./deploy/public/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:${GATE_PORT:-18090}:80"
+    depends_on: [labs, exfil]
+    restart: unless-stopped
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.0
+    command: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+    volumes:
+      - ./deploy/public/cloudflared:/etc/cloudflared:ro
+    depends_on: [gate]
+    restart: unless-stopped
+    profiles: ["tunnel"]
