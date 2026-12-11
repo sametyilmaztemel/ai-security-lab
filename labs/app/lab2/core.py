@@ -39,6 +39,9 @@ DEFAULT_WIKI = [
 ALLOWED_IMG_HOSTS = {"localhost:8080", "127.0.0.1:8080"}
 
 
+DEFAULT_IDS = {d["id"] for d in DEFAULT_WIKI}
+
+
 def load_wiki() -> list[dict]:
     with _lock:
         if WIKI_FILE.exists():

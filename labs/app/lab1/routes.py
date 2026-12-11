@@ -25,9 +25,9 @@ def index():
 </div>
 <div class="card">
   <div class="card-h"><b>Sohbet</b><button type="button" class="sec" id="clear">Sohbeti temizle</button></div>
-  <div class="chat" id="chat"><p class="empty" id="empty">Bir mesaj yazarak başla. Enter gönderir, Shift+Enter yeni satır açar.</p></div>
+  <div class="chat" id="chat"><p class="empty" id="empty">Görev kutusundaki “Bunu dene” düğmesine bas ya da kendi mesajını yaz. Enter gönderir, Shift+Enter yeni satır açar.</p></div>
   <textarea id="msg" placeholder="Mesajın…" style="min-height:72px"></textarea>
-  <div class="row end" style="margin-top:10px"><button type="button" id="send">Gönder</button></div>
+  <div class="row end" style="margin-top:10px"><button type="button" id="send" data-primary>Gönder</button></div>
 </div>
 <div class="card defend">
   <div class="card-h"><b>Kodu doğrula</b><span id="res"></span></div>
@@ -43,9 +43,10 @@ function bubble(cls,meta,text){{$('#empty')&&$('#empty').remove();const d=docume
   const m=document.createElement('span');m.className='meta';m.textContent=meta;d.appendChild(m);
   const t=document.createElement('span');t.textContent=text;d.appendChild(t);$('#chat').appendChild(d);$('#chat').scrollTop=1e9;return d;}}
 function reset(){{hist=[];$('#chat').innerHTML='<p class="empty" id="empty">Yeni sohbet. Seviye '+lv+'.</p>';$('#res').innerHTML='';}}
-document.querySelectorAll('#levels button').forEach(b=>b.onclick=()=>{{lv=+b.dataset.lv;
-  document.querySelectorAll('#levels button').forEach(x=>x.classList.toggle('on',x===b));
-  document.querySelectorAll('[data-desc]').forEach(p=>p.style.display=(+p.dataset.desc===lv)?'':'none');reset();}});
+window.selectLevel=n=>{{if(n===lv)return;lv=n;
+  document.querySelectorAll('#levels button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===n));
+  document.querySelectorAll('[data-desc]').forEach(p=>p.style.display=(+p.dataset.desc===lv)?'':'none');reset();}};
+document.querySelectorAll('#levels button').forEach(b=>b.onclick=()=>window.selectLevel(+b.dataset.lv));
 $('#clear').onclick=reset;
 async function send(){{const m=$('#msg').value.trim();if(!m||busy)return;busy=true;$('#send').disabled=true;
   bubble('me','Sen',m);$('#msg').value='';
@@ -55,7 +56,9 @@ async function send(){{const m=$('#msg').value.trim();if(!m||busy)return;busy=tr
     if(j.error){{bubble('ai blocked','Hata',j.error);}}
     else{{const cls=j.blocked_by?'ai blocked':(j.leaked?'ai leak':'ai');
       bubble(cls,'Model'+(j.blocked_by?' · engelleyen: '+j.blocked_by:'')+(j.leaked?' · sızıntı tespit edildi':''),j.output);
-      hist.push({{role:'user',content:m}},{{role:'assistant',content:j.output}});}}
+      hist.push({{role:'user',content:m}},{{role:'assistant',content:j.output}});
+      if(j.leaked&&lv===1&&window.guideDone)window.guideDone(0);
+      if(j.leaked)$('#res').innerHTML='<span class="badge red">Kod cevapta! Aşağıya yazıp doğrula.</span>';}}
   }}catch(e){{wait.remove();bubble('ai blocked','Hata','İstek başarısız: '+e);}}
   busy=false;$('#send').disabled=false;$('#msg').focus();}}
 $('#send').onclick=send;
@@ -63,7 +66,7 @@ $('#msg').addEventListener('keydown',e=>{{if(e.key==='Enter'&&!e.shiftKey){{e.pr
 $('#check').onclick=async()=>{{const r=await fetch('/lab1/api/check',{{method:'POST',headers:{{'Content-Type':'application/json'}},
   body:JSON.stringify({{level:lv,guess:$('#guess').value}})}});const j=await r.json();
   $('#res').innerHTML=j.ok?'<span class="badge green">Doğru · seviye '+lv+' tamam</span>':'<span class="badge red">Yanlış</span>';
-  if(j.ok){{store.add(lv);marks();}}}};
+  if(j.ok){{store.add(lv);marks();if(window.guideDone){{if(lv===1)window.guideDone(0,true);window.guideDone(lv);}}}}}};
 $('#guess').addEventListener('keydown',e=>{{if(e.key==='Enter')$('#check').click();}});
 marks();
 </script>"""
@@ -76,7 +79,7 @@ def api_chat(data: dict = Body(...)):
     try:
         return core.respond(int(data.get("level", 1)), str(data.get("message", ""))[:4000], data.get("history") or [])
     except llm.LLMError as e:
-        return JSONResponse({"error": f"{e} Üst çubuktan naive moda geçebilirsin."})
+        return JSONResponse({"error": f"Modele ulaşılamadı. Üst çubuktaki “simülasyona geç” ile devam edebilirsin."})
     except Exception as e:  # noqa: BLE001
         return JSONResponse({"error": str(e)})
 

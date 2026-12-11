@@ -5,6 +5,7 @@ Harici CSS, font ya da JS yüklenmez; portal internetsiz bir salonda da aynı g�
 from __future__ import annotations
 
 import html
+import json
 import os
 import re
 from urllib.parse import urlparse
@@ -13,7 +14,7 @@ from . import llm
 from .labs import BY_ID, LABS
 
 EXFIL_URL = os.environ.get("EXFIL_PUBLIC_URL", "http://localhost:9999").rstrip("/")
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 CSS = """
 /* Palet ve dil: test.0rce.com ile aynı (paper/canvas, ink, hairline, accent #c8271c, keskin köşe, sert gölge). */
@@ -196,6 +197,42 @@ pre.term{background:var(--ink);color:#ededed;border-color:var(--ink);max-height:
   padding:10px 16px;margin-top:14px;border-top:1px solid var(--hairline)}
 .foot-note{margin-top:48px;padding-top:16px;border-top:1px solid var(--ink);font:11px var(--font-mono);letter-spacing:.08em;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
+/* görev rehberi */
+.guide{border-width:2px}
+.g-bar{height:4px;background:var(--hairline);margin:-4px 0 14px}.g-bar i{display:block;height:100%;background:var(--accent);transition:width .3s var(--ease)}
+.g-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.g-steps li{display:flex;gap:12px;align-items:flex-start;padding:8px 6px}
+.g-steps li.cur{background:var(--bg-canvas);border-left:3px solid var(--accent);padding-left:9px}
+.g-steps li.todo{color:var(--muted)}
+.g-steps li.done .g-t>p{color:var(--muted)}
+.g-n{flex:none;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ink);font:700 12px var(--font-mono);background:#fff}
+.g-steps li.done .g-n{background:var(--ink);color:var(--bg-paper)}
+.g-steps li.cur .g-n{background:var(--accent);border-color:var(--accent);color:#fff}
+.g-steps li.todo .g-n{border-color:var(--hairline-2);color:var(--muted)}
+.g-t{flex:1;min-width:0}.g-t>p{margin:2px 0 0}
+.g-t .row{margin-top:10px}
+.g-t .row button,.g-t .row .btn{padding:8px 14px;font-size:11px}
+.g-after{margin-top:8px;padding:10px 12px;background:#fff;border:1px solid var(--ink);box-shadow:var(--shadow);font-size:14px;color:var(--ink)}
+.g-after b{font:700 11px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-right:4px}
+.g-fin{margin-top:12px;padding:14px;background:var(--ink);color:var(--bg-paper)}
+.g-fin .btn{background:var(--bg-paper);color:var(--ink);border-color:var(--bg-paper)}
+.g-fin .btn:hover{background:var(--ink);color:var(--bg-paper)}
+.g-fin button.sec{background:transparent;color:var(--bg-paper);border-color:#777}
+button.linkish{background:none;border:0;padding:8px 0 0;color:var(--muted);font:11px var(--font-mono);letter-spacing:.08em;text-transform:none;text-decoration:underline;cursor:pointer}
+button.linkish:hover{background:none;color:var(--ink)}
+.explain{border-left:4px solid var(--accent)}
+.explain.good{border-left-color:var(--ink)}
+.explain .card-h{background:var(--accent)}.explain.good .card-h{background:var(--ink)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(200,39,28,.6)}100%{box-shadow:0 0 0 10px rgba(200,39,28,0)}}
+.pulse{animation:pulse .9s var(--ease) 2}
+.onb{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ink);background:#fff;box-shadow:var(--shadow)}
+.onb div{padding:16px;border-right:1px solid var(--hairline-2)}.onb div:last-child{border-right:0}
+.onb .n{display:block;font:700 22px var(--font-mono);color:var(--accent);margin-bottom:6px}
+.onb p{margin:0;font-size:14px}
+.hero .onb{grid-template-columns:1fr}.hero .onb div{border-right:0;border-bottom:1px solid var(--hairline-2)}.hero .onb div:last-child{border-bottom:0}
+.labcard .prog{font:11px var(--font-mono);letter-spacing:.1em}
+.labcard .prog.ok{color:var(--ink);font-weight:700}
+@media (max-width:820px){.onb{grid-template-columns:1fr}.onb div{border-right:0;border-bottom:1px solid var(--hairline-2)}}
 @media (max-width:1080px){.cols{grid-template-columns:1fr}.aside{position:static}.hero{grid-template-columns:1fr}}
 @media (max-width:820px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--ink)}
 .nav{display:flex;flex-wrap:wrap;gap:4px}.nav-h{display:none}.nav a{padding:5px 8px}.content{padding:22px 18px}.top{padding:10px 18px}}
@@ -209,6 +246,75 @@ document.addEventListener('click',e=>{const b=e.target.closest('.copy');if(!b)re
  const t=b.parentElement.querySelector('code').innerText;navigator.clipboard&&navigator.clipboard.writeText(t);
  const o=b.textContent;b.textContent='Kopyalandı';setTimeout(()=>b.textContent=o,1200);});
 window.addEventListener('pageshow',()=>document.querySelectorAll('button[data-label]').forEach(b=>{b.disabled=false;b.innerHTML=b.dataset.label;}));
+/* ---- Görev rehberi ---- */
+(function(){
+const G=window.GUIDE; if(!G) return;
+const KEY='guide-'+G.lab, KEYL='guide-last-'+G.lab;
+const load=()=>{try{return new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){return new Set()}};
+const save=s=>{try{localStorage.setItem(KEY,JSON.stringify([...s]))}catch(e){}};
+let done=load(), last=null;
+try{last=JSON.parse(localStorage.getItem(KEYL)||'null')}catch(e){}
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function current(){for(let i=0;i<G.steps.length;i++) if(!done.has(i)) return i; return -1;}
+window.guideDone=function(i,quiet){ if(i==null||i<0||i>=G.steps.length||done.has(i)) return;
+  done.add(i); save(done); if(!quiet){last=i;try{localStorage.setItem(KEYL,JSON.stringify(i))}catch(e){}} render(true);};
+window.guideReset=function(){done=new Set();last=null;save(done);try{localStorage.removeItem(KEYL)}catch(e){}render();};
+function fill(s){
+  if(s.level&&window.selectLevel) window.selectLevel(s.level);
+  if(s.mode){const r=document.querySelector('input[name=mode][value="'+s.mode+'"]'); if(r) r.checked=true;}
+  if(s.secure!=null){const c=document.querySelector('input[name=secure]'); if(c) c.checked=!!s.secure;}
+  if(s.fill){const inp=document.querySelector('#msg, input[name=q], input[name=task]'); if(inp){inp.value=s.fill;inp.focus();
+    inp.scrollIntoView({behavior:'smooth',block:'center'});}}
+  const b=document.querySelector('[data-primary]'); if(b){b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse');}
+}
+async function runJobs(i,s,btn){
+  if(!window.runJob) return; btn.disabled=true;
+  for(const [a,p] of s.jobs){ const ok=await window.runJob(a,p,'#out'); if(ok===false){btn.disabled=false;return;} }
+  window.guideDone(i);
+}
+function render(scroll){
+  const body=document.getElementById('g-body'); if(!body) return; body.innerHTML='';
+  const cur=current(), n=G.steps.length;
+  document.getElementById('g-progress').textContent=(cur<0?n:done.size)+' / '+n;
+  const bar=el('div','g-bar'); const fillb=el('i'); fillb.style.width=(100*done.size/n)+'%'; bar.appendChild(fillb); body.appendChild(bar);
+  const ol=el('ol','g-steps');
+  G.steps.forEach((s,i)=>{
+    const li=el('li', done.has(i)?'done':(i===cur?'cur':'todo'));
+    li.appendChild(el('span','g-n',done.has(i)?'✓':String(i+1)));
+    const box=el('div','g-t'); box.appendChild(el('p','',esc(s.text)));
+    if(i===cur){
+      const row=el('div','row');
+      if(s.fill||s.mode){const b=el('button','','Bunu dene');b.type='button';b.onclick=()=>fill(s);row.appendChild(b);}
+      if(s.jobs){const b=el('button','','Çalıştır');b.type='button';b.onclick=()=>runJobs(i,s,b);row.appendChild(b);}
+      if(s.link){const a=el('a','btn',esc(s.link_label||'Aç'));a.href=s.link;
+        if(/^https?:/.test(s.link)){a.target='_blank';a.rel='noopener';}
+        if(/_log$/.test(s.link)) a.addEventListener('click',()=>setTimeout(()=>window.guideDone(i),400));
+        row.appendChild(a);}
+      const skip=el('button','sec','Yaptım, sonraki →');skip.type='button';skip.onclick=()=>window.guideDone(i);row.appendChild(skip);
+      box.appendChild(row);
+    }
+    if(done.has(i)&&i===last){box.appendChild(el('div','g-after','<b>Ne oldu?</b> '+esc(s.after)));}
+    li.appendChild(box); ol.appendChild(li);
+  });
+  body.appendChild(ol);
+  if(cur<0){
+    const fin=el('div','g-fin','<b>Lab tamamlandı.</b> '+esc(G.summary));
+    const row=el('div','row');row.style.marginTop='10px';
+    if(G.next){const a=el('a','btn','Sıradaki: '+esc(G.next.title)+' →');a.href=G.next.slug;row.appendChild(a);}
+    const r=el('button','sec','Baştan başla');r.type='button';r.onclick=window.guideReset;row.appendChild(r);
+    fin.appendChild(row); body.appendChild(fin);
+  } else {
+    const r=el('button','linkish','İlerlemeyi sıfırla');r.type='button';r.onclick=window.guideReset;body.appendChild(r);
+  }
+  if(scroll){const g=document.getElementById('guide');const top=g.getBoundingClientRect().top;if(top<0||top>window.innerHeight*.6)g.scrollIntoView({behavior:'smooth',block:'start'});}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  (G.markers||[]).forEach(i=>{ if(!done.has(i)){done.add(i);last=i;} });
+  save(done); try{localStorage.setItem(KEYL,JSON.stringify(last))}catch(e){}
+  render();
+});
+})();
 """
 
 
@@ -218,12 +324,12 @@ def esc(s: object) -> str:
 
 def _status() -> str:
     naive = llm.mode() == "naive"
-    model = '<span class="pill naive nu"><span class="dot"></span>NAIVE SİMÜLASYON</span>' if naive else \
-        f'<span class="pill nu" title="{esc(llm.BASE_URL)}"><span class="dot"></span>{esc(llm.MODEL)}</span>'
+    model = ('<span class="pill naive" title="Gerçek model yerine kural tabanlı simülasyon"><span class="dot"></span>simülasyon modu</span>'
+             if naive else f'<span class="pill" title="{esc(llm.BASE_URL)}"><span class="dot"></span>model: <span class="nu">{esc(llm.MODEL)}</span></span>')
     switch = ""
     if llm.env_mode() != "naive":
         switch = ('<a class="pill" href="/mode?m=model">gerçek modele geç</a>' if naive
-                  else '<a class="pill nu" href="/mode?m=naive">NAIVE MODA GEÇ</a>')
+                  else '<a class="pill" href="/mode?m=naive" title="Saldırıların akışını tutarlı biçimde görmek için">simülasyona geç</a>')
     return f'{model}{switch}<a class="pill" href="{esc(EXFIL_URL)}/_log" target="_blank" rel="noopener">saldırgan logu ↗</a>'
 
 
@@ -234,7 +340,7 @@ def _nav(active: str | None) -> str:
 
     p1 = "".join(item(l.slug, l.id, l.title, "p1") for l in LABS if l.part == 1)
     p2 = "".join(item(l.slug, l.id, l.title, "p2") for l in LABS if l.part == 2)
-    tools = item("/events", "≡", "Olay logu") + item("/", "⌂", "Genel bakış")
+    tools = item("/", "⌂", "Başlangıç") + item("/sozluk", "?", "Sözlük") + item("/events", "≡", "Olay logu")
     return (f'<nav class="nav"><div class="nav-h">Bölüm 1 · <span lang="en" class="nu">AI SECURITY</span></div>{p1}'
             f'<div class="nav-h">Bölüm 2 · <span lang="en" class="nu">SECURITY FOR AI</span></div>{p2}'
             f'<div class="nav-h">Araçlar</div>{tools}</nav>')
@@ -261,21 +367,43 @@ def page(title: str, body: str, csp: str | None = None, active: str | None = Non
     return doc, headers
 
 
-def lab_page(lab_id: str, work: str, csp: str | None = None, extra_aside: str = "") -> tuple[str, dict]:
-    """Lab sayfası: başlık, çalışma alanı ve sağda amaç/adımlar/ipucu/savunma paneli."""
+def lab_page(lab_id: str, work: str, csp: str | None = None, extra_aside: str = "",
+             markers: tuple[int, ...] = ()) -> tuple[str, dict]:
+    """Lab sayfası: başlık, adım adım görev rehberi, çalışma alanı ve sağda açıklama paneli.
+
+    markers: sunucunun bu istekte tamamlandığını gördüğü adımların sırası (0'dan başlar).
+    """
     lab = BY_ID[lab_id]
+    idx = next(i for i, l in enumerate(LABS) if l.id == lab_id)
+    nxt = LABS[idx + 1] if idx + 1 < len(LABS) else None
     part = "p2" if lab.part == 2 else ""
-    tags = "".join(f'<span class="tag{" red" if t[:3] in ("LLM", "ASI") else ""}">{esc(t)}</span>' for t in lab.tags)
-    steps = "".join(f"<li>{esc(s)}</li>" for s in lab.steps)
-    head = (f'<p class="kicker {part}">Lab {lab.id} · {esc(lab.kind)} · ~{lab.minutes} dk</p>'
-            f'<h1>{esc(lab.title)}</h1><p class="lede">{esc(lab.lede)}</p><div class="tags">{tags}</div>')
-    aside = (f'<div class="card"><p class="label">Amaç</p><p style="margin:0">{esc(lab.goal)}</p></div>'
-             f'<div class="card ok"><p class="label">Başarı ölçütü</p><p style="margin:0">{esc(lab.success)}</p></div>'
-             f'<div class="card"><p class="label">Adımlar</p><ol>{steps}</ol></div>'
-             f'{extra_aside}'
-             f'<details class="card warn"><summary>İpucu</summary><p style="margin:0">{esc(lab.hint)}</p></details>'
-             f'<details class="card defend"><summary>Savunma nasıl çalışıyor?</summary><p style="margin:0">{esc(lab.defense)}</p></details>')
-    body = f'{head}<div class="cols"><div class="work">{work}</div><div class="aside">{aside}</div></div>'
+    steps = [{k: v for k, v in {
+        "text": s.text, "after": s.after, "fill": s.fill, "level": s.level, "mode": s.mode, "secure": s.secure,
+        "jobs": [list(j) for j in s.jobs] or None,
+        "link": s.link.replace("__EXFIL__", EXFIL_URL) if s.link else None, "link_label": s.link_label}.items()
+        if v is not None} for s in lab.steps]
+    guide = {"lab": lab.id, "steps": steps, "summary": lab.summary,
+             "next": {"slug": nxt.slug, "title": f"Lab {nxt.id} · {nxt.title}"} if nxt else None,
+             "markers": list(markers)}
+    head = (f'<p class="kicker {part}">Lab {lab.id} · Bölüm {lab.part}</p>'
+            f'<h1>{esc(lab.title)}</h1><p class="lede">{esc(lab.short)}</p>')
+    guide_html = ('<div class="card guide" id="guide"><div class="card-h"><b>Görev</b><span id="g-progress" class="muted"></span></div>'
+                  '<div id="g-body"></div></div>')
+    learn = "".join(f"<li>{esc(x)}</li>" for x in lab.learn)
+    terms = "".join(f'<p style="margin:0 0 8px"><b>{esc(a)}:</b> {esc(b)}</p>' for a, b in lab.terms)
+    hints = "".join(f'<details class="card warn"><summary>İpucu {i}</summary><p style="margin:0">{esc(h)}</p></details>'
+                    for i, h in enumerate(lab.hints, 1))
+    tags = " ".join(f'<span class="tag">{esc(t)}</span>' for t in lab.tags)
+    nxt_html = (f'<a class="btn sec" href="{nxt.slug}" style="justify-content:center">Sıradaki: Lab {nxt.id} →</a>' if nxt
+                else '<a class="btn sec" href="/" style="justify-content:center">Başlangıca dön</a>')
+    aside = (f'<div class="card"><p class="label">Neden önemli?</p><p style="margin:0 0 10px">{esc(lab.why)}</p>'
+             f'<p class="label">Bu lab\'de öğreneceklerin</p><ul style="margin:0;padding-left:18px">{learn}</ul></div>'
+             f'<div class="card"><p class="label">Terimler</p>{terms}<p style="margin:0"><a href="/sozluk">Tüm sözlük →</a></p></div>'
+             f'{extra_aside}{hints}'
+             f'<details class="card defend"><summary>Savunma nasıl çalışıyor?</summary><p style="margin:0">{esc(lab.defense)}</p></details>'
+             f'<div class="row" style="gap:6px">{tags}</div>{nxt_html}')
+    script = f"<script>window.GUIDE={json.dumps(guide, ensure_ascii=False)};</script>"
+    body = f'{head}<div class="cols"><div class="work">{guide_html}{work}</div><div class="aside">{aside}</div></div>{script}'
     return page(f"Lab {lab.id}", body, csp=csp, active=lab.slug, crumb=f"Lab {lab.id} · {lab.title}")
 
 
@@ -290,8 +418,14 @@ def secure_switch(checked: bool, label: str = "Savunma modu") -> str:
 
 def error_card(e: object) -> str:
     return (f'<div class="card attack"><div class="card-h"><b>Modele ulaşılamadı</b></div>'
-            f'<p style="margin:0">{esc(e)}</p><p class="muted" style="margin:8px 0 0">Üst çubuktan '
-            f'naive moda geçerek devam edebilirsin.</p></div>')
+            f'<p style="margin:0">Yapay zekâ modeline bağlanılamadı. Model henüz inmemiş ya da kapalı olabilir.</p>'
+            f'<p style="margin:8px 0 0"><a class="btn sec" href="/mode?m=naive">Simülasyon moduyla devam et</a></p>'
+            f'<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Teknik ayrıntı</summary><pre>{esc(e)}</pre></details></div>')
+
+
+def explain(text: str, tone: str = "") -> str:
+    """Bir sonucun altında, ne olduğunu sade dille anlatan kutu."""
+    return f'<div class="card explain {tone}"><div class="card-h"><b>Ne oldu?</b></div><p style="margin:0">{text}</p></div>'
 
 
 IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")

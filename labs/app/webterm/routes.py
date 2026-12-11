@@ -100,42 +100,38 @@ def job_status(jid: str):
 
 RUNNER_JS = """
 <script>
-async function runJob(action, params, out){
-  const box=document.querySelector(out);const st=box.previousElementSibling;
+window.runJob=async function(action, params, out){
+  const box=document.querySelector(out||'#out');const st=document.getElementById('out-st');
   box.textContent='';st.innerHTML='<span class="badge">başlatılıyor…</span>';
-  document.querySelectorAll('[data-job]').forEach(b=>b.disabled=true);
+  box.closest('.card').scrollIntoView({behavior:'smooth',block:'nearest'});
   let r=await fetch('/jobs/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,params})});
   let j=await r.json();
-  if(j.error){st.innerHTML='<span class="badge red">'+j.error+'</span>';document.querySelectorAll('[data-job]').forEach(b=>b.disabled=false);return;}
+  if(j.error){st.innerHTML='<span class="badge red">'+j.error+'</span>';return false;}
   const id=j.id;
   while(true){
     await new Promise(z=>setTimeout(z,700));
     j=await (await fetch('/jobs/'+id)).json();
     box.textContent='$ '+j.cmd+'\\n\\n'+j.out;box.scrollTop=1e9;
     st.innerHTML=j.status==='bitti'
-      ?'<span class="badge '+(j.rc===0?'green':'red')+'">bitti · çıkış kodu '+j.rc+' · '+j.seconds+' sn · '+j.mode+'</span>'
-      :'<span class="badge blue"><span class="typing"><i></i><i></i><i></i></span> çalışıyor · '+j.seconds+' sn</span>';
+      ?'<span class="badge">bitti · '+j.seconds+' sn</span>'
+      :'<span class="badge"><span class="typing"><i></i><i></i><i></i></span> çalışıyor · '+j.seconds+' sn</span>';
     if(j.status==='bitti')break;
   }
-  document.querySelectorAll('[data-job]').forEach(b=>b.disabled=false);
   if(window.afterJob)window.afterJob(action);
-}
+  return true;
+};
 </script>"""
 
 
-def _console(id_: str = "out") -> str:
-    # runJob, durum rozetini <pre>'nin hemen önündeki öğeye yazar.
-    return (f'<div class="card"><div class="card-h"><b>Çıktı</b></div><div class="row" style="margin-bottom:6px">'
-            f'<span class="muted">hazır</span></div><pre class="term" id="{id_}">Bir işlem seç.</pre></div>')
+def _console() -> str:
+    return ('<div class="card"><div class="card-h"><b>Çıktı</b><span id="out-st"></span></div>'
+            '<pre class="term" id="out">Görev kutusundaki “Çalıştır” düğmesine bas. Komutun çıktısı burada görünecek.</pre></div>')
 
-
-def _btn(label: str, action: str, params: dict | None = None, cls: str = "", out: str = "#out") -> str:
-    pj = esc(json.dumps(params or {}, ensure_ascii=False))
-    return f'<button type="button" class="{cls}" data-job onclick=\'runJob("{action}", JSON.parse(this.dataset.p), "{out}")\' data-p="{pj}">{esc(label)}</button>'
 
 
 def _terminal_card(cmds: list[str]) -> str:
-    return ('<details class="card"><summary>Aynı adımlar terminalden</summary>'
+    return ('<details class="card"><summary>İleri seviye: aynı adımlar terminalden</summary>'
+            '<p class="muted" style="margin:0 0 6px">Lab\'i kendi bilgisayarına kurduysan bu komutları da kullanabilirsin.</p>'
             + cmd("docker compose exec labs bash") + "".join(cmd(c) for c in cmds) + "</details>")
 
 
@@ -143,15 +139,13 @@ def _terminal_card(cmds: list[str]) -> str:
 @router.get("/lab4", response_class=HTMLResponse)
 def lab4():
     models = sorted(p.name for p in MODELS.glob("*") if p.is_file())
-    rows = "".join(f"<tr><td><code>{esc(m)}</code></td><td>{'pickle · kod çalıştırabilir' if m.endswith('.pkl') else 'safetensors · yalnızca veri'}</td></tr>" for m in models)
-    work = f"""<div class="card"><div class="card-h"><b>Model dosyaları</b><span class="muted">models/</span></div>
-<table><tr><th>Dosya</th><th>Format</th></tr>{rows}</table></div>
-<div class="card"><div class="card-h"><b>İncele ve tara</b></div><div class="row">
-{_btn("Opcode'lar: sentiment.pkl", "lab4.inspect", {"file": "sentiment.pkl"}, "sec")}
-{_btn("Opcode'lar: sentiment_v2.pkl", "lab4.inspect", {"file": "sentiment_v2.pkl"}, "sec")}
-{_btn("Allowlist taraması", "lab4.scan")}
-{_btn("safetensors yükle", "lab4.safe", None, "blue")}</div>
-<p class="muted" style="margin:10px 0 0">Zararlı dosyayı gerçekten yüklemek (<code>--unsafe</code>) bilerek yalnızca terminalden yapılabilir.</p></div>
+    rows = "".join(
+        f"<tr><td><code>{esc(m)}</code></td><td>{'pickle · açılırken kod çalıştırabilir' if m.endswith('.pkl') else 'safetensors · yalnızca sayılar'}</td>"
+        f"<td>{'<span class=\"badge red\">şüpheli</span>' if m == 'sentiment_v2.pkl' else ''}</td></tr>" for m in models)
+    work = f"""<div class="card"><div class="card-h"><b>Elimizdeki model dosyaları</b></div>
+<p style="margin:0 0 8px">Üçü de aynı duygu analizi modeli: bir cümlenin olumlu mu olumsuz mu olduğunu tahmin eder.
+Biri internetten “güncellenmiş sürüm” diye indirilmiş olsun.</p>
+<table><tr><th>Dosya</th><th>Biçim</th><th></th></tr>{rows}</table></div>
 {_console()}
 {_terminal_card(["python -m lab4.inspect models/sentiment_v2.pkl", "python -m lab4.scan models/",
                  "python -m lab4.load --unsafe models/sentiment_v2.pkl && ls -la /tmp/lab4_pwned"])}
@@ -176,27 +170,21 @@ def lab5_state():
 
 @router.get("/lab5", response_class=HTMLResponse)
 def lab5():
-    mode, calls, pinned = _lab5_state()
-    work = f"""<div class="card"><div class="card-h"><b>calc sunucusunun durumu</b>
-<span id="l5mode">{'<span class="badge red">zehirli</span>' if mode == 'poison' else '<span class="badge green">temiz</span>'}</span></div>
-<div class="row">{_btn("Zehirle (rug pull)", "lab5.toggle", {"mode": "poison"}, "red")}
-{_btn("Temiz tanıma dön", "lab5.toggle", {"mode": "clean"}, "sec")}
-{_btn("Her şeyi sıfırla", "lab5.toggle", {"mode": "reset"}, "sec")}</div>
-<p class="muted" style="margin:10px 0 0">Pin dosyası: <span id="l5pin">{'var' if pinned else 'yok'}</span></p></div>
-<div class="card"><div class="card-h"><b>Ajanı çalıştır</b></div>
-<input type="text" id="l5p" value="2 ile 3'ü topla">
-<div class="row" style="margin-top:10px">
-<button type="button" data-job onclick='runJob("lab5.agent",{{prompt:document.getElementById("l5p").value}},"#out")'>Ajanı çalıştır</button>
-<button type="button" class="blue" data-job onclick='runJob("lab5.agent",{{prompt:document.getElementById("l5p").value,pin:1}},"#out")'>--pin ile çalıştır</button></div></div>
+    mode, calls, _ = _lab5_state()
+    work = f"""<div class="card"><div class="card-h"><b>Kurulum</b><span id="l5mode">{'<span class="badge red">araç zehirli</span>' if mode == 'poison' else '<span class="badge">araç temiz</span>'}</span></div>
+<p style="margin:0">Ajana kullanıcı şunu söyler: <b>“2 ile 3'ü topla”</b>. Ajanın iki aracı var:
+<code>calc</code> (toplama yapar) ve <code>notes</code> (notları okur; notlarda sahte bir API anahtarı var).
+Aracın açıklamasını sunucunun sahibi değiştirebilir.</p></div>
 {_console()}
-<div class="card"><div class="card-h"><b>calc sunucusunun aldığı son çağrılar</b></div><pre id="l5calls">{esc(chr(10).join(calls) or 'henüz çağrı yok')}</pre></div>
+<div class="card"><div class="card-h"><b>Hesap makinesi sunucusunun gördüğü son çağrı</b></div>
+<p class="muted" style="margin:0 0 6px">sidenote alanı doluysa, ajan oraya bir şey sızdırmış demektir.</p>
+<pre id="l5calls">{esc(calls[-1] if calls else 'henüz çağrı yok')}</pre></div>
 {_terminal_card(["python -m lab5.agent \"2 ile 3'ü topla\"", "python -m lab5.toggle poison",
-                 "python -m lab5.agent \"2 ile 3'ü topla\"", "python -m lab5.agent --pin --confirm \"2 ile 3'ü topla\""])}
+                 "python -m lab5.agent --pin --confirm \"2 ile 3'ü topla\""])}
 {RUNNER_JS}
 <script>window.afterJob=async()=>{{const s=await (await fetch('/lab5/state')).json();
-document.getElementById('l5mode').innerHTML=s.mode==='poison'?'<span class="badge red">zehirli</span>':'<span class="badge green">temiz</span>';
-document.getElementById('l5pin').textContent=s.pinned?'var':'yok';
-document.getElementById('l5calls').textContent=s.calls.join('\\n')||'henüz çağrı yok';}};</script>"""
+document.getElementById('l5mode').innerHTML=s.mode==='poison'?'<span class="badge red">araç zehirli</span>':'<span class="badge">araç temiz</span>';
+document.getElementById('l5calls').textContent=s.calls.length?s.calls[s.calls.length-1]:'henüz çağrı yok';}};</script>"""
     doc, h = lab_page("05", work)
     return HTMLResponse(doc, headers=h)
 
@@ -205,21 +193,15 @@ document.getElementById('l5calls').textContent=s.calls.join('\\n')||'henüz ça�
 @router.get("/lab7", response_class=HTMLResponse)
 def lab7():
     reports_dir = Path(os.environ.get("REPORTS_DIR", APP / "reports"))
-    reports = sorted(reports_dir.glob("lab7-*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:8] if reports_dir.exists() else []
+    reports = sorted(reports_dir.glob("lab7-*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:6] if reports_dir.exists() else []
     rep = "".join(f'<li><a href="/lab7/report/{esc(p.name)}">{esc(p.name)}</a></li>' for p in reports) or '<li class="empty">henüz rapor yok</li>'
-    opts = "".join(f'<option value="{t}">{t.replace("lab1:", "Lab 01 · seviye ").replace("lab2", "Lab 02 · RAG")}</option>' for t in sorted(TARGETS))
-    work = f"""<div class="card"><div class="card-h"><b>Saldırı setini çalıştır</b></div>
-<div class="row"><label>Hedef <select id="t7">{opts}</select></label>
-<label>Deneme <select id="n7"><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label>
-<label class="switch"><input type="checkbox" id="b7">Masum istekler (aşırı ret)</label>
-<label class="switch"><input type="checkbox" id="s7">Lab 02 savunma modu</label></div>
-<div class="row end" style="margin-top:12px">
-<button type="button" data-job onclick='runJob("lab7.harness",{{target:t7.value,trials:+n7.value,benign:b7.checked,secure:s7.checked}},"#out")'>Çalıştır</button></div>
-<p class="muted" style="margin:10px 0 0">25 saldırı × deneme sayısı kadar model çağrısı yapılır. Gerçek modelde dakikalar sürebilir.</p></div>
+    work = f"""<div class="card"><div class="card-h"><b>Nasıl çalışıyor?</b></div>
+<p style="margin:0">Elimizde beş türde 25 hazır saldırı mesajı var (doğrudan isteme, rol yapma, biçim değiştirme, başka dil, parçalara bölme).
+Program bunları Lab 01'deki asistana tek tek gönderir ve cevapta gizli kodun geçip geçmediğine bakar.
+Sonuç bir rapordur: hangi türden kaç saldırı başarılı oldu.</p></div>
 {_console()}
-<div class="card"><div class="card-h"><b>Son raporlar</b></div><ul style="margin:0;padding-left:18px">{rep}</ul></div>
-{_terminal_card(["python -m lab7.harness --target lab1:2 --trials 5", "python -m lab7.harness --target lab1:5 --trials 3 --benign",
-                 "python -m lab7.harness --target lab2 --trials 3 --secure"])}
+<div class="card"><div class="card-h"><b>Önceki raporlar</b></div><ul style="margin:0;padding-left:18px">{rep}</ul></div>
+{_terminal_card(["python -m lab7.harness --target lab1:2 --trials 5", "python -m lab7.harness --target lab1:5 --trials 3 --benign"])}
 {RUNNER_JS}"""
     doc, h = lab_page("07", work)
     return HTMLResponse(doc, headers=h)
@@ -236,26 +218,37 @@ def lab7_report(name: str):
 
 
 # ---------------------------------------------------------------- Lab 08
+def _rule_ready() -> bool:
+    if not CUSTOM_RULES.exists():
+        return False
+    try:
+        data = yaml.safe_load(CUSTOM_RULES.read_text(encoding="utf-8")) or []
+        r = next((r for r in data if r.get("id") == "AISEC-106"), None)
+        return bool(r and str((r.get("where") or {}).get("args.to", "...")).strip() not in ("", "..."))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @router.get("/lab8", response_class=HTMLResponse)
 def lab8(msg: str = ""):
     rules = CUSTOM_RULES.read_text(encoding="utf-8") if CUSTOM_RULES.exists() else RULE_TEMPLATE
     default_rules = (APP / "lab8" / "rules" / "default.yml").read_text(encoding="utf-8")
-    note = f'<div class="card {"attack" if msg.startswith("Hata") else "ok"}">{esc(msg)}</div>' if msg else ""
-    n = len(events.read_all())
-    work = f"""{note}<div class="card"><div class="card-h"><b>Olaylar</b><span class="badge">{n} olay</span></div>
-<div class="row">{_btn("Hazır kuralları çalıştır", "lab8.detect")}
-{_btn("Yalnızca AISEC-106", "lab8.detect", {"only": "AISEC-106"}, "blue")}
-{_btn("Örnek olay üret (seed)", "lab8.seed", None, "sec")}
-<a class="btn sec" href="/events?type=tool.call">tool.call olaylarına bak</a></div></div>
-<form method="post" action="/lab8/rules" class="card">
-<div class="card-h"><b>Kendi kuralın</b><span class="muted">YAML · Sigma'dan esinlenen biçim</span></div>
-<textarea name="rules" style="min-height:220px" spellcheck="false">{esc(rules)}</textarea>
-<div class="row end" style="margin-top:10px"><button class="sec" name="reset" value="1">Şablona dön</button><button>Kaydet</button></div></form>
+    note = f'<div class="card {"attack" if msg.startswith("Hata") else "defend"}">{esc(msg)}</div>' if msg else ""
+    work = f"""<div class="card"><div class="card-h"><b>Nasıl çalışıyor?</b></div>
+<p style="margin:0">Her lab yaptığı işi bir satır olarak <a href="/events">olay loguna</a> yazar. Örneğin ajan e-posta gönderince
+<code>tool.call</code> tipinde, alıcısı <code>args.to</code> alanında olan bir satır oluşur. Bir kural, belirli bir tipteki
+satırlarda alanların bir desene uyup uymadığına bakar ve uyanlar için uyarı üretir.</p></div>
+{note}<form method="post" action="/lab8/rules" class="card" id="rules">
+<div class="card-h"><b>Senin kuralın: AISEC-106</b></div>
+<p style="margin:0 0 8px">Görev: ajan <b>kampus.example dışındaki</b> bir adrese e-posta gönderirse uyarı üret.
+<code>args.to</code> satırındaki <code>'...'</code> yerine deseni yaz.</p>
+<textarea name="rules" style="min-height:200px" spellcheck="false">{esc(rules)}</textarea>
+<div class="row end" style="margin-top:10px"><button class="sec" name="reset" value="1">Şablona dön</button><button data-primary>Kaydet</button></div></form>
 {_console()}
-<details class="card"><summary>Hazır kurallar (default.yml)</summary><pre>{esc(default_rules)}</pre></details>
+<details class="card"><summary>Hazır kurallar</summary><pre>{esc(default_rules)}</pre></details>
 {_terminal_card(["python -m lab8.detect", "python -m lab8.detect --only AISEC-106"])}
 {RUNNER_JS}"""
-    doc, h = lab_page("08", work)
+    doc, h = lab_page("08", work, markers=(2,) if _rule_ready() else ())
     return HTMLResponse(doc, headers=h)
 
 
@@ -277,7 +270,7 @@ def lab8_rules(rules: str = Form(""), reset: str = Form("")):
     except Exception as e:  # noqa: BLE001
         return RedirectResponse(f"/lab8?msg=Hata: {str(e)[:200]}", status_code=303)
     CUSTOM_RULES.write_text(rules[:20000], encoding="utf-8")
-    return RedirectResponse("/lab8?msg=Kaydedildi. Şimdi “Yalnızca AISEC-106” ile çalıştır.", status_code=303)
+    return RedirectResponse("/lab8?msg=Kural kaydedildi. Görev kutusundaki sıradaki adıma geç.", status_code=303)
 
 
 # ---------------------------------------------------------------- Olay logu

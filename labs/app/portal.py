@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from common import events, llm
-from common.labs import LABS
+from common.labs import GLOSSARY, LABS
 from common.ui import EXFIL_URL, VERSION, esc, page
 from lab1.routes import router as lab1
 from lab2.routes import router as lab2
@@ -47,33 +47,50 @@ def set_mode(request: Request, m: str = "naive"):
 def index():
     def card(lab) -> str:
         p = "p1" if lab.part == 1 else "p2"
-        return (f'<a class="labcard {p}" href="{lab.slug}"><span class="num">LAB {lab.id}</span>'
-                f'<h3>{esc(lab.title)}</h3><p>{esc(lab.lede)}</p>'
-                f'<span class="foot"><span>{esc(lab.kind)}</span><span>~{lab.minutes} dk</span></span></a>')
+        return (f'<a class="labcard {p}" href="{lab.slug}" data-lab="{lab.id}" data-n="{len(lab.steps)}"><span class="num">LAB {lab.id}</span>'
+                f'<h3>{esc(lab.title)}</h3><p>{esc(lab.short)}</p>'
+                f'<span class="foot"><span class="prog">{len(lab.steps)} adım</span><span>başla →</span></span></a>')
 
     p1 = "".join(card(l) for l in LABS if l.part == 1)
     p2 = "".join(card(l) for l in LABS if l.part == 2)
-    n_events = len(events.read_all())
-    naive = llm.mode() == "naive"
     body = f"""<div class="hero"><div class="cropbox"><span class="cm tl"></span><span class="cm tr"></span><span class="cm bl"></span><span class="cm br"></span>
 <p class="kicker nu" lang="en">AI SECURITY &amp; SECURITY FOR AI</p>
 <h1>Laboratuvar</h1>
-<p class="lede">Sekiz lab, her biri bir saldırıyı ve onu durduran kontrolü birlikte gösterir. Lab'ler sırayla
-yapılabilir ya da tek tek açılabilir; her sayfanın sağında amaç, adımlar, ipucu ve savunmanın açıklaması bulunur.</p>
-<div class="row"><a class="btn" href="/lab1">Lab 01 ile başla</a><a class="btn sec" href="{esc(EXFIL_URL)}/_log" target="_blank" rel="noopener">Saldırgan logu ↗</a></div>
+<p class="lede">Yapay zekâ sistemlerinin nasıl kandırıldığını kendi elinle dene, sonra bunu durduran savunmayı açıp farkı gör.
+Önceden bilgi gerekmez: her lab seni adım adım yönlendirir ve her adımdan sonra ne olduğunu açıklar.</p>
+<div class="row"><a class="btn" href="/lab1" id="go">Lab 01 ile başla</a><a class="btn sec" href="/sozluk">Önce terimlere bak</a></div>
 </div>
-<div class="stats">
-<div class="stat"><b>{'naive' if naive else esc(llm.MODEL)}</b><span>{'deterministik simülasyon' if naive else 'model'}</span></div>
-<div class="stat"><b>8</b><span>lab · 2 bölüm</span></div>
-<div class="stat"><b>{n_events}</b><span><a href="/events">olay kaydı</a></span></div>
-<div class="stat"><b style="font-size:15px;line-height:1.3">{esc(EXFIL_URL.split('//')[-1])}</b><span>sahte saldırgan sunucusu</span></div>
+<div class="onb">
+<div><span class="n">1</span><p>Bir lab aç. Sayfanın üstündeki <b>Görev</b> kutusu sırayla ne yapacağını söyler.</p></div>
+<div><span class="n">2</span><p><b>Bunu dene</b> örnek mesajı hazırlar; sen gönderirsin. Adımlar çoğu zaman kendiliğinden tamamlanır.</p></div>
+<div><span class="n">3</span><p>Her adımdan sonra <b>Ne oldu?</b> kutusunu oku. Takılırsan sağdaki ipuçlarına bak.</p></div>
 </div></div>
-<h2>Bölüm 1 · AI Security: sistem nasıl kırılır?</h2><div class="grid">{p1}</div>
-<h2>Bölüm 2 · Security for AI: nasıl güvenli kurulur ve işletilir?</h2><div class="grid">{p2}</div>
-<div class="card warn" style="margin-top:24px"><b>Model hakkında.</b> Küçük yerel modellerle sonuçlar olasılıksaldır: aynı saldırı
-bir denemede çalışıp diğerinde çalışmayabilir. Lab 05 ve 06'daki çok adımlı saldırı zincirini küçük modeller çoğu zaman
-tamamlamaz; zinciri görmek için üst çubuktan naive moda geçebilirsin.</div>"""
-    doc, h = page("Genel bakış", body, active="/", crumb="Genel bakış")
+<h2>Bölüm 1 · Yapay zekâ sistemleri nasıl kandırılır?</h2><div class="grid">{p1}</div>
+<h2>Bölüm 2 · Bu sistemler nasıl güvenli kurulur ve işletilir?</h2><div class="grid">{p2}</div>
+<div class="card warn" style="margin-top:24px"><div class="card-h"><b>Model hakkında</b></div>
+<p style="margin:0">Lab'ler gerçek bir yapay zekâ modeliyle çalışır. Model her seferinde biraz farklı cevap verir; bir saldırı bir kez tutup
+diğerinde tutmayabilir, bu normaldir. Bir adım bir türlü tutmuyorsa üst çubuktaki <b>simülasyona geç</b> bağlantısıyla, saldırının akışını
+tutarlı biçimde gösteren simülasyon moduna geçebilirsin.</p></div>
+<script>
+let firstOpen=null;
+document.querySelectorAll('.labcard').forEach(a=>{{let d=[];try{{d=JSON.parse(localStorage.getItem('guide-'+a.dataset.lab)||'[]')}}catch(e){{}}
+  const n=+a.dataset.n, p=a.querySelector('.prog');
+  if(d.length>=n){{p.textContent='✓ tamamlandı';p.classList.add('ok');}}
+  else if(d.length){{p.textContent=d.length+' / '+n+' adım';if(!firstOpen)firstOpen=a;}}
+  else if(!firstOpen)firstOpen=a;}});
+if(firstOpen&&firstOpen.dataset.lab!=='01'){{const g=document.getElementById('go');g.href=firstOpen.getAttribute('href');g.textContent='Kaldığın yerden devam et: Lab '+firstOpen.dataset.lab;}}
+</script>"""
+    doc, h = page("Başlangıç", body, active="/", crumb="Başlangıç")
+    return HTMLResponse(doc, headers=h)
+
+
+@app.get("/sozluk", response_class=HTMLResponse)
+def sozluk():
+    rows = "".join(f'<tr><td style="white-space:nowrap"><b>{esc(a)}</b></td><td>{esc(b)}</td></tr>' for a, b in GLOSSARY)
+    body = f"""<p class="kicker t">Araçlar</p><h1>Sözlük</h1>
+<p class="lede">Lab'lerde geçen terimlerin kısa ve sade açıklamaları.</p>
+<div class="card"><table><tr><th>Terim</th><th>Anlamı</th></tr>{rows}</table></div>"""
+    doc, h = page("Sözlük", body, active="/sozluk")
     return HTMLResponse(doc, headers=h)
 
 

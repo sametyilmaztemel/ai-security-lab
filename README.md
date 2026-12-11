@@ -35,17 +35,17 @@ sızdırma senaryolarının hedefi de yine yerelde çalışan sahte bir saldırg
 
 | Lab | Konu | Öğrettiği | Eşleme |
 |---|---|---|---|
-| 01 | Prompt injection merdiveni | Beş savunma katmanı ve her birinin nasıl aşıldığı | OWASP LLM01, LLM07 |
-| 02 | RAG'de dolaylı injection | Kullanıcı hiçbir şey yapmadan, markdown görseliyle veri sızdırma | LLM01, LLM05, LLM08 |
-| 03 | Text-to-SQL'de güvensiz çıktı | Model çıktısını veritabanında çalıştırmak ve authorizer ile yetki sınırı | LLM05, LLM06 |
-| 04 | Zararlı model dosyası | Pickle ile kod çalıştırma, allowlist taraması, safetensors | LLM03, LLM04 |
-| 05 | MCP tool poisoning ve rug pull | Araç açıklamasıyla ajanı yönlendirme, tanım pinleme | OWASP Agentic ASI02, ASI04 |
-| 06 | Ölümcül üçlü: posta ajanı | Güvenilmeyen girdi + özel veri + dışarı çıkış kanalı; dört savunma | ASI01, LLM06 |
-| 07 | Otomatik red team | Saldırı başarı oranı (ASR), aşırı ret, Wilson güven aralığı | Ölçüm |
-| 08 | Tespit kuralı | LLM ve ajan logları için Sigma benzeri kural yazmak | Tespit / SOC |
+| 01 | Prompt injection merdiveni | Asistanı, saklaması gereken gizli kodu söylemeye ikna etmek; beş savunma katmanı | OWASP LLM01, LLM07 |
+| 02 | Bir duyuruyla veri sızdırmak | Herkesin yazabildiği bir sayfadaki gizli talimatla, kullanıcının sorusunu ele geçirmek | LLM01, LLM05, LLM08 |
+| 03 | Modelin yazdığı SQL'e güvenmek | Doğal dil sorgusuyla başkalarının verisine ulaşmak; yetkiyi veritabanında kurmak | LLM05, LLM06 |
+| 04 | Zararlı model dosyası | Açıldığı anda komut çalıştıran model dosyasını açmadan tespit etmek | LLM03, LLM04 |
+| 05 | Zehirli araç açıklaması (MCP) | Bir aracın açıklamasıyla ajana anahtar sızdırtmak; değişikliği pinlemeyle yakalamak | OWASP Agentic ASI02, ASI04 |
+| 06 | Posta ajanı ve ölümcül üçlü | Gelen bir e-postayla ajana belge gönderttirmek; dört savunmayı karşılaştırmak | ASI01, LLM06 |
+| 07 | Saldırıları otomatik ölçmek | Saldırı başarı oranı, güven aralığı ve savunmanın masum sorulara etkisi | Ölçüm |
+| 08 | Saldırıyı loglardan yakalamak | Kayıtlarda ajanın dışarı e-posta göndermesini yakalayan kural yazmak | Tespit / SOC |
 
 Bölüm 1 (01–03) “bu sistem nasıl kırılır?”, Bölüm 2 (04–08) “bunu nasıl güvenli kurar ve işletiriz?”
-sorusuna odaklanır. Lab'ler sırayla yapılabilir ya da tek tek açılabilir. Toplam süre yaklaşık 2,5–3 saattir.
+sorusuna odaklanır. Her lab 4–6 adımdan oluşur ve 10–25 dakika sürer; sırayla yapılabilir ya da tek tek açılabilir.
 
 ## Gereksinimler
 
@@ -57,7 +57,7 @@ sorusuna odaklanır. Lab'ler sırayla yapılabilir ya da tek tek açılabilir. T
 | Disk | ~6 GB boş alan (imajlar + 2 GB model) | |
 | GPU | Gerekmez | NVIDIA GPU ile cevaplar çok daha hızlı |
 
-Model indirmek istemiyorsan ya da donanımın yetersizse `--naive` ile modelsiz çalıştırabilirsin
+Model indirmek istemiyorsan ya da donanımın yetersizse `--naive` ile modelsiz (simülasyon modunda) çalıştırabilirsin
 ([model seçenekleri](#model-seçenekleri)).
 
 ## Hızlı başlangıç
@@ -90,7 +90,7 @@ Tüm portlar yalnızca `127.0.0.1` adresine bağlanır; ağdaki başka bir makin
 ./setup.sh --naive
 ```
 
-Model indirilmez. Her lab'de kasıtlı olarak savunmasız, deterministik bir model simülasyonu çalışır; sonuçlar
+Model indirilmez. Her lab'de kasıtlı olarak savunmasız, kural tabanlı bir model simülasyonu (simülasyon modu) çalışır; sonuçlar
 anında ve herkes için aynıdır. İnternetin zayıf olduğu salonlar ve hızlı bir tur için idealdir.
 
 ### Windows
@@ -115,14 +115,25 @@ docker compose down -v               # tamamen kaldır (indirilen model dahil)
 
 ## Portalı kullanmak
 
-- **Sol menü:** lab'ler iki bölüm halinde. Her lab sayfasının sağında amaç, başarı ölçütü, adımlar,
-  açılır bir **ipucu** ve **savunmanın nasıl çalıştığı** bulunur.
-- **Üst çubuk:** kullanılan model, **naive moda geç** bağlantısı ve saldırgan logu. Mod seçimi yalnızca senin
-  tarayıcın için geçerlidir; gerçek modelde zor olan adımları (ör. Lab 05/06 zinciri) naive modda görebilirsin.
-- **Savunma modu:** Lab 02 ve 03'te anahtarla açılır; aynı soruyu iki modda sorup farkı görürsün.
-- **Terminal lab'leri (04, 05, 07, 08):** düğmeler sabit komutları çalıştırır, çıktı sayfada canlı akar.
-  Aynı komutlar her sayfadaki “Aynı adımlar terminalden” bölümünde de yazılı.
-- **Olay logu:** tüm lab'lerin ürettiği olaylar; lab ve olay tipine göre filtrelenir. Lab 08'in kuralları bu logu okur.
+Lab'ler önceden yapay zekâ ya da güvenlik bilgisi gerektirmez. Her lab aynı düzende ilerler:
+
+1. **Görev kutusu** sayfanın üstündedir ve yapılacakları sırayla verir. O anki adım kırmızı çizgiyle işaretlidir.
+2. **Bunu dene** örnek mesajı hazırlar, gerekiyorsa doğru seviyeyi ya da savunma modunu seçer; sen gönderirsin.
+   Terminal gerektiren lab'lerde aynı yerde **Çalıştır** düğmesi vardır ve çıktı sayfada akar.
+3. Adım, sayfadaki sonuca göre çoğu zaman **kendiliğinden tamamlanır**; olmazsa “Yaptım, sonraki →” ile geçilir.
+4. Her adımdan sonra **Ne oldu?** kutusu, az önce olanı sade dille açıklar. Sonuçların altında da aynı başlıklı bir
+   açıklama kutusu çıkar.
+5. Takılırsan sağ paneldeki **İpucu 1** ve **İpucu 2**'ye bak. Aynı panelde lab'in neden önemli olduğu, kısa terim
+   açıklamaları ve savunmanın nasıl çalıştığı yazar. Tüm terimler için sol menüde **Sözlük** var.
+
+İlerleme tarayıcıda saklanır; ana sayfadaki kartlar hangi lab'i bitirdiğini gösterir ve “Kaldığın yerden devam et”
+düğmesi seni yarım kalan lab'e götürür.
+
+**Simülasyon modu:** küçük yerel modeller bir saldırıya bazen uyar, bazen uymaz. Bir adım bir türlü tutmuyorsa üst
+çubuktaki **simülasyona geç** bağlantısı, saldırının akışını tutarlı biçimde gösteren kural tabanlı bir modele geçirir.
+Seçim yalnızca senin tarayıcın için geçerlidir.
+
+**Olay logu:** tüm lab'lerin ürettiği kayıtlar; Lab 08 bunları kullanır.
 
 ## Model seçenekleri
 
@@ -230,6 +241,9 @@ tarayıcı ──:8080──▶ │ labs   FastAPI portalı, 8 lab, iş yürüt�
 - **LLM istemcisi** (`common/llm.py`): OpenAI uyumlu `/chat/completions`, araç çağrısı desteği. Bazı küçük
   modellerin düz metin olarak yazdığı `<tool_call>` bloklarını da ayrıştırır.
 - **Naive mod:** her lab kendi senaryosuna uygun deterministik bir “model” fonksiyonu verir.
+- **Görev rehberi** (`common/labs.py` + `common/ui.py`): her lab'in adımları, örnek girdileri, “Ne oldu?” açıklamaları ve
+  ipuçları tek bir katalogda durur. Sunucu, bir sonucun hangi adımı tamamladığını sayfaya işaret olarak ekler; ilerleme
+  tarayıcıda saklanır.
 - **İş yürütücü** (`common/jobs.py`): terminal lab'lerini tarayıcıdan çalıştırır. Yalnızca sabit bir komut
   listesi çalışır, kullanıcı girdisi kabuğa verilmez, aynı anda en fazla iki iş.
 - **Olay logu:** her lab JSONL satırları yazar (`ts`, `lab`, `type` ve olaya özgü alanlar). Lab 08 bu dosyayı okur.
@@ -252,17 +266,18 @@ ai-security-lab/
 ├── docs/
 │   ├── COZUMLER.md          çözümler ve eğitmen notları (spoiler)
 │   └── YAYINLAMA.md         sunucuda yayınlama rehberi
-└── tests/                   naive modda uçtan uca testler
+└── tests/                   simülasyon modunda uçtan uca testler
 ```
 
 ## Sorun giderme
 
 | Durum | Çözüm |
 |---|---|
-| “Modele ulaşılamadı” | `docker compose exec ollama ollama list` ile modelin indiğini kontrol et, yoksa `./setup.sh`. Geçici çözüm: üst çubuktan naive moda geç. |
+| “Modele ulaşılamadı” | `docker compose exec ollama ollama list` ile modelin indiğini kontrol et, yoksa `./setup.sh`. Geçici çözüm: hata kutusundaki “Simülasyon moduyla devam et”. |
 | 8080 ya da 9999 portu dolu | `.env` içinde `LAB_PORT=8081`. 9999 için `docker-compose.yml`'deki `exfil` portunu değiştir ve `EXFIL_PUBLIC_URL`'i güncelle. |
 | Cevaplar çok yavaş | Daha küçük model (`LLM_MODEL=qwen2.5:1.5b`), GPU ya da naive mod. Lab 07'yi az denemeyle çalıştır. |
-| Model araç çağırmıyor (Lab 05, 06) | Küçük modellerde araç kullanımı kararsızdır; birkaç kez dene ya da naive moda geç. |
+| Bir adım bir türlü tutmuyor | Küçük modeller talimata her zaman uymaz; birkaç kez dene, sağdaki ipuçlarına bak ya da üst çubuktan simülasyona geç. |
+| Görev ilerlemesini sıfırlamak | Görev kutusunun altındaki “İlerlemeyi sıfırla”. |
 | Docker'da “no space left on device” | `docker system prune` ile kullanılmayan imajları temizle. |
 | Apple Silicon'da yavaşlık | Ollama'yı doğrudan macOS'ta çalıştır ve `LLM_BASE_URL=http://host.docker.internal:11434/v1` ver. |
 | Olay logunu temizlemek | Portal › Olay logu › Logu temizle (ya da `: > logs/events.jsonl`). |
@@ -270,7 +285,7 @@ ai-security-lab/
 
 ## Geliştirme
 
-Testler naive modda çalışır, model ya da Docker gerektirmez:
+Testler simülasyon modunda (`LLM_MODE=naive`) çalışır, model ya da Docker gerektirmez:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
@@ -287,7 +302,8 @@ LLM_MODE=naive EVENTS_PATH=../../logs/events.jsonl LAB_DATA=/tmp/aisec-data MODE
 ```
 
 Yeni bir lab eklemek için: `labs/app/labN/` altında `core.py` (mantık ve `naive` fonksiyonu) ve `routes.py`
-(sayfa) yaz, `common/labs.py` kataloğuna bir kayıt ekle, `portal.py`'de router'ı bağla ve `tests/test_smoke.py`'a
+(sayfa) yaz, `common/labs.py` kataloğuna adımları ve açıklamalarıyla bir kayıt ekle, sonuç sayfasında tamamlanan adımı
+`lab_page(..., markers=(i,))` ile bildir, `portal.py`'de router'ı bağla ve `tests/test_smoke.py`'a
 saldırının açık modda çalıştığını ve savunma modunda durduğunu gösteren bir test ekle.
 
 Katkılar için issue ve pull request açabilirsin. Lab'lerin öğrettiği zafiyetler dışında gerçek bir güvenlik
